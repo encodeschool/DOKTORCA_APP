@@ -1,0 +1,101 @@
+# Salomat – Family Health
+
+> One account, one family, one health history, connected to the whole healthcare ecosystem.
+
+![Feature graphic](store/graphics/feature_graphic_1024x500.png)
+
+## Project layout (monorepo)
+```
+apps/
+  backend/   Spring Boot 3 + PostgreSQL/PostGIS  (REST API, JWT, Flyway, Swagger)
+  admin/     React + TypeScript admin panel for administrators and doctors   → http://localhost:3000
+  web/       React + TypeScript public website for patients                   → http://localhost:3001
+  mobile/    Flutter patient app (Android / iOS)
+store/       Google Play kit: listing texts, graphics, generator script
+docs/        Architecture, privacy policy template
+scripts/     setup_mobile (.sh/.ps1), smoke_test.sh
+docker-compose.yml   postgres+postgis, redis, backend, admin, web
+```
+Each app is independent: own `package.json`/`pom.xml`/`pubspec.yaml`, own Dockerfile, deployable separately.
+
+## Start everything (Docker)
+Requirements: Docker Desktop (4 GB+ memory). The first build downloads dependencies and needs internet.
+```bash
+cp .env.example .env          # then edit .env (see below)
+docker compose up --build
+```
+Edit `.env` before the first start:
+- `JWT_SECRET`: any text of **32+ characters**
+- `STORAGE_ENCRYPTION_KEY`: output of `openssl rand -base64 32` (Windows without openssl: use any 32 random bytes, base64 encoded)
+- `DATABASE_PASSWORD`: your choice
+- Doctor self-registration is available from the admin sign-in screen; admins review requests under **Directory → Doctor applications**.
+- To send invitations when adding doctors, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and optionally `SMTP_FROM`. Gmail requires a Google App Password (not your regular account password). Keep these secrets only in `.env`; do not share them in chat or commit them. `ADMIN_BASE_URL` controls the invitation link (default `http://localhost:3000`). Without SMTP, doctors can still self-register and await approval, but email invitations cannot be sent.
+
+| What | URL |
+|---|---|
+| API / Swagger | http://localhost:8080 · http://localhost:8080/swagger-ui.html |
+| Admin panel (doctors, admins) | http://localhost:3000 |
+| Patient website | http://localhost:3001 |
+
+Demo accounts (created only while `SPRING_PROFILES_ACTIVE=dev`; password `Passw0rd!dev` or your `DEV_SEED_PASSWORD`):
+`demo@salomat.dev` (patient) · `doctor1@salomat.dev` … `doctor5@salomat.dev` · `admin@salomat.dev`.
+**Use `SPRING_PROFILES_ACTIVE=prod` on a real server.**
+
+Check that everything works: `./scripts/smoke_test.sh` (15 checks against the running API).
+
+## Flutter app
+```bash
+./scripts/setup_mobile.sh          # Windows: .\scripts\setup_mobile.ps1
+cd apps/mobile
+flutter run --dart-define=API_URL=http://10.0.2.2:8080/api/v1     # Android emulator
+```
+The setup script creates the android/ios folders, adds permissions, removes the sample test, installs packages and applies the logo. On a real phone use your computer's LAN IP instead of `10.0.2.2`. The script enables cleartext HTTP for development only; use HTTPS in production.
+
+## Run without Docker
+- Backend: PostgreSQL with PostGIS on localhost:5432 (db/user/password `salomat`), then `cd apps/backend && STORAGE_ENCRYPTION_KEY=<base64> SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run` (Java 21).
+- Admin/Web: `cd apps/admin` (or `apps/web`) `&& npm install && npm run dev`. Type check: `npm run typecheck`.
+
+## Troubleshooting
+| Problem | Fix |
+|---|---|
+| `set JWT_SECRET in .env` / `set STORAGE_ENCRYPTION_KEY` | Create `.env` from `.env.example` and fill both values |
+| Backend exits: `STORAGE_ENCRYPTION_KEY must be 32 bytes` | Use the output of `openssl rand -base64 32` |
+| Backend exits: weak key / `JWT_SECRET` | Use 32+ characters |
+| Port already in use (5432, 8080, 3000, 3001) | Stop the other program or change the left side of `ports:` in `docker-compose.yml` |
+| Database problems after changing migrations | `docker compose down -v` (deletes DB and uploaded files), then `up --build` |
+| Map shows no tiles / city search fails | Needs internet. Set `MAP_USER_AGENT` with your contact email (OpenStreetMap policy) |
+| App cannot reach API on Android emulator | Use `10.0.2.2`, not `localhost` |
+| 401/403 in the browser after restart | Sign out and in again |
+| Apple Silicon Mac is slow to start | The PostGIS image runs emulated (`platform: linux/amd64`); this is normal |
+
+If something still fails, send me the **first error line** of the log (`docker compose logs backend`) and I will fix it.
+
+## What is built
+Auth (JWT, refresh, doctor applications and one-time invitations) · OpenStreetMap maps (tiles, Nominatim geocoding, Overpass search) · nearest doctors/clinics/hospitals/labs/pharmacies (PostGIS) · slots, booking, cancel, complete · verified reviews · family & children · growth/BMI/vitals · vaccination passport · medical timeline · prescriptions (integrity hash) · consent + audit log · doctor–patient chat · notifications and reminders · Health Journey · emergency Health ID · encrypted local document storage · admin dashboard · uz/ru/en · light/dark.
+
+**Not built yet:** WebSocket queue/live push, video telemedicine, payments, pharmacy reservation, AI features, wearables, pregnancy/mental-health modules, MFA/OTP, Firebase push, clinic admin panel, analytics, offline mode, document upload screens in the web apps.
+
+## Verification status (honest)
+No Docker, Maven or Flutter was available where this was written, so a full build could not be run. What **was** checked: Java syntax with javac (no syntax errors; dependency symbols cannot resolve offline), all Lombok accessors and Spring Data query names against the entities, all project imports, TypeScript type check of `admin` and `web` (with simplified React typings), bracket balance in all Java/Dart/TS files, Dart imports and translation keys. This pass found and fixed real bugs from the previous version (missing `Doctor.userId`, missing Vite types, TypeScript union error, wrong 401/403 behaviour, Postgres alias casing, missing SPA routing in nginx). Please run the smoke test and report anything that still fails.
+
+## OpenStreetMap
+Tiles load from `tile.openstreetmap.org` (attribution shown). Geocoding (Nominatim) and live place search (Overpass) are called by the backend only, cached 1 hour, throttled to 1 request/second, logged-in users only. For production traffic use your own tile server or provider. `MapProvider` interface allows other providers.
+
+## Local file storage
+Uploads go to `STORAGE_DIR` (Docker volume `files`), AES-256-GCM encrypted, random UUID names; PostgreSQL stores metadata only. Back up the folder and the key together.
+
+## API overview (`/api/v1`)
+`auth` (patient/doctor registration, login, invitation acceptance) · `users/me` · `doctors` (+`/nearby`, `/{id}/slots`, `/{id}/reviews`) · `places/nearby` · `maps` · `appointments` · `doctor` (portal) · `family` (+measurements, growth, vaccinations) · `timeline` · `prescriptions` · `consents` · `audit/mine` · `messages` · `notifications` · `documents` · `health-id` · `journey` · `admin` (stats, directory, doctor-application review).
+
+## Google Play listing kit
+Console answers: [`store/listing/PLAY_CONSOLE_FIELDS.md`](store/listing/PLAY_CONSOLE_FIELDS.md). Texts in `store/listing/{en-US,ru-RU,uz}`; graphics in `store/graphics` (icon 512, logo, adaptive icon, feature graphic 1024×500, promo banner, 6 screenshots). Rebuild: `python3 store/tools/generate_assets.py`.
+
+| | | |
+|---|---|---|
+| ![Home](store/graphics/screenshots/01_home.png) | ![Nearest doctors](store/graphics/screenshots/02_nearest_doctors.png) | ![Booking](store/graphics/screenshots/03_book_appointment.png) |
+| ![Family](store/graphics/screenshots/04_family_child_health.png) | ![Journey](store/graphics/screenshots/05_health_journey.png) | ![Emergency](store/graphics/screenshots/06_emergency_health_id.png) |
+
+> Designed mock-ups. Replace with real device screenshots before uploading (Google Play requires screenshots to match the real app).
+
+## Security and medical notes
+BCrypt passwords · JWT access+refresh · role checks · pending doctor access blocked until approval · expiring, single-use doctor invitations stored as token hashes · owner-only patient data · consent for doctor access · audit log · encrypted files · validated input · no internals in errors. Before launch: MFA/OTP, rate limiting, HTTPS proxy, secret management, backups, legal review of the privacy policy. Salomat is not a diagnostic device and does not replace a doctor.

@@ -1,0 +1,10 @@
+.env
+node_modules/
+dist/
+target/
+build/
+.dart_tool/
+data/
+*.jks
+key.properties
+__pycache__/

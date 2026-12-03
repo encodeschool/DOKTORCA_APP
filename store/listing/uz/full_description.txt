@@ -1,0 +1,12 @@
+Salomat — butun oilangiz salomatligi uchun yagona akkaunt. Yaqin atrofdagi shifokorlarni toping, qabulga yoziling, tibbiy yozuvlar, retseptlar va eslatmalarni bir joyda saqlang.
+
+• Shifokorlar, klinikalar, laboratoriyalar va dorixonalar xaritada, masofa bo'yicha saralangan
+• Filtrlar: mutaxassislik, masofa, reyting, narx, onlayn maslahat
+• Qabulga yozilish: yuzma-yuz yoki onlayn, eslatmalar bilan
+• Oila: har bir a'zo uchun alohida profil, bolalar uchun o'sish grafiklari va emlash pasporti
+• «Salomatlik yo'li»: keyingi qadam doim aniq
+• Raqamli Health ID: qon guruhi, allergiyalar, dorilar, favqulodda aloqa
+• Ma'lumotlaringizni kim ko'rishini o'zingiz hal qilasiz va ruxsatni istalgan payt bekor qilasiz
+• Tillar: o'zbek, rus, ingliz; yorug' va qorong'i rejim
+
+Salomat tashxis qo'ymaydi va shifokorni almashtirmaydi. Favqulodda holatda darhol tez yordamga qo'ng'iroq qiling.

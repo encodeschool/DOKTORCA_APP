@@ -1,0 +1,54 @@
+# Shared configuration. Secrets always come from environment variables.
+spring:
+  application:
+    name: salomat-health
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/salomat}
+    username: ${DATABASE_USERNAME:salomat}
+    password: ${DATABASE_PASSWORD:salomat}
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none       # schema is owned by Flyway migrations
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:change-me-change-me-change-me-change-me-1234}
+    access-minutes: 30
+    refresh-days: 14
+  storage:
+    dir: ${STORAGE_DIR:./data/files}          # files are saved on local disk
+    encryption-key: ${STORAGE_ENCRYPTION_KEY}   # base64, 32 bytes: openssl rand -base64 32
+  timezone: ${APP_TIMEZONE:Asia/Tashkent}
+  maps:
+    provider: ${MAP_PROVIDER:osm}
+    nominatim-url: https://nominatim.openstreetmap.org
+    overpass-url: https://overpass-api.de/api/interpreter
+    # OSM requires an identifying User-Agent with contact info. Change this to your own.
+    user-agent: "${MAP_USER_AGENT:SalomatHealth/0.2 (contact: admin@example.com)}"
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5174,http://localhost:5173,http://localhost:3000,http://localhost:3001}
+  mail:
+    from: ${SMTP_FROM:${SMTP_USERNAME:}}
+  admin:
+    base-url: ${ADMIN_BASE_URL:http://localhost:5174}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

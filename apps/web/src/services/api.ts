@@ -1,0 +1,115 @@
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080/api/v1";
+
+export interface ApiError { code: string; message: string; details: string[] }
+export interface Tokens { accessToken: string; refreshToken: string; role: string }
+export interface NearbyDoctor {
+  id: number; fullName: string; specialization: string; clinicName: string;
+  rating: number; consultationPrice: number; latitude: number; longitude: number; distanceKm: number;
+}
+export interface DoctorProfile {
+  id: number; fullName: string; specialization: string; clinicName: string; address?: string; rating: number;
+  reviewsCount: number; experienceYears: number; consultationPrice: number; languages?: string; onlineAvailable: boolean;
+}
+export interface NearbyPlace { id: number; type: string; name: string; address?: string; latitude: number; longitude: number; distanceKm: number }
+export interface GeoResult { displayName: string; latitude: number; longitude: number }
+export interface Review { id: string; rating: number; comment?: string }
+export interface Appointment {
+  id: string; doctorId: number; patientId: string; patientName: string;
+  doctorName: string; clinicName: string; startsAt: string; type: string; status: string;
+  memberId?: string | null; memberName?: string | null; memberRelation?: string | null;
+}
+export interface FamilyMember { id: string; fullName: string; relation: string; birthDate?: string }
+export interface Prescription { id: string; issuedAt: string; items: { name: string; dose?: string; frequency?: string; duration?: string; instructions?: string }[] }
+export interface JourneyStep { title: string; subtitle: string; state: "DONE" | "CURRENT" | "TODO" }
+export interface AppNotification { id: string; type: string; title: string; body?: string | null; read: boolean; createdAt: string }
+export interface TimelineEvent {
+  id: string; memberId: string | null; type: string; title: string; details?: string; occurredAt: string;
+}
+
+const SESSION_CHANGE_EVENT = "salomat:session-change";
+export const NOTIFICATIONS_UPDATED_EVENT = "salomat:notifications-updated";
+
+export const session = {
+  isLoggedIn: () => !!localStorage.getItem("accessToken"),
+  save: (t: Tokens) => {
+    localStorage.setItem("accessToken", t.accessToken);
+    localStorage.setItem("refreshToken", t.refreshToken);
+    window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
+  },
+  clear: () => {
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("refreshToken");
+    window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
+  },
+  subscribe: (listener: () => void) => {
+    window.addEventListener(SESSION_CHANGE_EVENT, listener);
+    window.addEventListener("storage", listener);
+    return () => {
+      window.removeEventListener(SESSION_CHANGE_EVENT, listener);
+      window.removeEventListener("storage", listener);
+    };
+  },
+};
+
+async function refreshTokens(): Promise<boolean> {
+  const refreshToken = localStorage.getItem("refreshToken");
+  if (!refreshToken) return false;
+  const res = await fetch(`${API_URL}/auth/refresh`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refreshToken }),
+  });
+  if (!res.ok) { session.clear(); return false; }
+  session.save(await res.json());
+  return true;
+}
+
+/** The only place that talks to the backend. Refreshes the token once when it has expired. */
+async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const token = localStorage.getItem("accessToken");
+  const res = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers },
+  });
+  if (res.status === 401 && retry && (await refreshTokens())) return request<T>(path, init, false);
+  if (!res.ok) {
+    const err: ApiError = await res.json().catch(() => ({ code: "NETWORK", message: "Request failed", details: [] }));
+    throw err;
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+const get = <T,>(path: string) => request<T>(path);
+const post = <T,>(path: string, body?: unknown) => request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined });
+
+export const api = {
+  login: (email: string, password: string) => post<Tokens>("/auth/login", { email, password }),
+  register: (fullName: string, email: string, password: string) => post<Tokens>("/auth/register", { fullName, email, password }),
+  nearbyDoctors: (lat: number, lon: number, radius: number, specialization?: string) => {
+    const q = new URLSearchParams({ latitude: String(lat), longitude: String(lon), radius: String(radius) });
+    if (specialization) q.set("specialization", specialization);
+    return get<NearbyDoctor[]>(`/doctors/nearby?${q}`);
+  },
+  specializations: () => get<string[]>("/doctors/specializations"),
+  nearbyPlaces: (lat: number, lon: number, radius: number, type: string) =>
+    get<NearbyPlace[]>(`/places/nearby?latitude=${lat}&longitude=${lon}&radius=${radius}&type=${type}`),
+  geocode: (q: string) => get<GeoResult[]>(`/maps/geocode?q=${encodeURIComponent(q)}`),
+  doctor: (id: number) => get<DoctorProfile>(`/doctors/${id}`),
+  reviews: (id: number) => get<Review[]>(`/doctors/${id}/reviews`),
+  slots: (id: number, date: string) => get<string[]>(`/doctors/${id}/slots?date=${date}`),
+  book: (doctorId: number, startsAt: string, type: string, memberId?: string) =>
+    post<Appointment>("/appointments", { doctorId, startsAt, type, memberId }),
+  myAppointments: () => get<Appointment[]>("/appointments/mine"),
+  cancel: (id: string) => request<void>(`/appointments/${id}`, { method: "DELETE" }),
+  review: (appointmentId: string, rating: number, comment: string) => post("/reviews", { appointmentId, rating, comment }),
+  share: (doctorId: number) => post("/consents", { doctorId, scopes: ["TIMELINE", "PRESCRIPTIONS"], days: 30 }),
+  prescriptions: () => get<Prescription[]>("/prescriptions/mine"),
+  family: () => get<FamilyMember[]>("/family"),
+  addMember: (fullName: string, relation: string) => post<FamilyMember>("/family", { fullName, relation }),
+  timeline: (page = 0, memberId?: string) => {
+    const query = new URLSearchParams({ page: String(page) });
+    if (memberId) query.set("memberId", memberId);
+    return get<TimelineEvent[]>(`/timeline?${query}`);
+  },
+  journey: () => get<JourneyStep[]>("/journey"),
+  notifications: () => get<AppNotification[]>("/notifications"),
+  unreadNotificationCount: () => get<{ count: number }>("/notifications/unread-count"),
+  markNotificationRead: (id: string) => post<void>(`/notifications/${id}/read`),
+};

@@ -1,0 +1,96 @@
+# Whole stack:
+# API     http://localhost:8080
+# Admin   http://localhost:3000
+# Website http://localhost:3001
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: salomat
+      POSTGRES_USER: "${DATABASE_USERNAME:-salomat}"
+      POSTGRES_PASSWORD: "${DATABASE_PASSWORD:-salomat}"
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${DATABASE_USERNAME:-salomat} -d salomat"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  backend:
+    build: ./apps/backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    environment:
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev}"
+
+      DATABASE_URL: "jdbc:postgresql://postgres:5432/salomat"
+      DATABASE_USERNAME: "${DATABASE_USERNAME:-salomat}"
+      DATABASE_PASSWORD: "${DATABASE_PASSWORD:-salomat}"
+
+      JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET in .env (at least 32 characters)}"
+
+      STORAGE_DIR: "/data/files"
+
+      STORAGE_ENCRYPTION_KEY: "${STORAGE_ENCRYPTION_KEY:?set STORAGE_ENCRYPTION_KEY in .env (openssl rand -base64 32)}"
+
+      DEV_SEED_PASSWORD: "${DEV_SEED_PASSWORD:-Passw0rd!dev}"
+
+      MAP_PROVIDER: "${MAP_PROVIDER:-osm}"
+
+      MAP_USER_AGENT: "${MAP_USER_AGENT:-SalomatHealth/0.2 (contact: admin@example.com)}"
+
+      CORS_ORIGINS: "http://localhost:3000,http://localhost:3001,http://localhost:5173,http://localhost:5174"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USERNAME: "${SMTP_USERNAME:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      SMTP_AUTH: "${SMTP_AUTH:-true}"
+      SMTP_STARTTLS: "${SMTP_STARTTLS:-true}"
+      ADMIN_BASE_URL: "${ADMIN_BASE_URL:-http://localhost:3000}"
+
+    ports:
+      - "8080:8080"
+
+    volumes:
+      - files:/data/files
+
+  admin:
+    build:
+      context: ./apps/admin
+      args:
+        VITE_API_URL: "http://localhost:8080/api/v1"
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        VITE_API_URL: "http://localhost:8080/api/v1"
+    depends_on:
+      - backend
+    ports:
+      - "3001:80"
+
+volumes:
+  pgdata:
+  files:

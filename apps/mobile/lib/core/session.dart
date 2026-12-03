@@ -6,8 +6,10 @@ class Session {
   static const _access = 'accessToken';
   static const _refresh = 'refreshToken';
 
-  static Future<String?> accessToken() async => (await SharedPreferences.getInstance()).getString(_access);
-  static Future<String?> refreshToken() async => (await SharedPreferences.getInstance()).getString(_refresh);
+  static Future<String?> accessToken() async =>
+      (await SharedPreferences.getInstance()).getString(_access);
+  static Future<String?> refreshToken() async =>
+      (await SharedPreferences.getInstance()).getString(_refresh);
 
   static Future<void> save(String access, String refresh) async {
     final prefs = await SharedPreferences.getInstance();

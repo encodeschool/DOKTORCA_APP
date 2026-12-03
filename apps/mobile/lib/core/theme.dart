@@ -28,13 +28,14 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: isLight ? mineral : const Color(0xFF101B19),
+      scaffoldBackgroundColor: Colors.transparent,
       fontFamily: 'Roboto',
       appBarTheme: AppBarTheme(
-        backgroundColor: isLight ? mineral : const Color(0xFF101B19),
+        backgroundColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         titleTextStyle: TextStyle(
           color: scheme.onSurface,
           fontSize: 21,
@@ -43,12 +44,17 @@ class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: scheme.surface,
-        elevation: 0,
+        color: scheme.surface.withAlpha(isLight ? 218 : 230),
+        surfaceTintColor: Colors.transparent,
+        elevation: 2,
+        shadowColor: pine.withAlpha(isLight ? 18 : 32),
         margin: const EdgeInsets.only(bottom: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: isLight ? line : const Color(0xFF31443D)),
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color:
+                isLight ? Colors.white.withAlpha(220) : const Color(0xFF31443D),
+          ),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -63,7 +69,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surface,
+        fillColor: scheme.surface.withAlpha(isLight ? 206 : 220),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         labelStyle: TextStyle(color: isLight ? slate : const Color(0xFFA3B8AD)),
@@ -92,6 +98,13 @@ class AppTheme {
                   ? FontWeight.w700
                   : FontWeight.w500,
             )),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: scheme.surface.withAlpha(isLight ? 238 : 246),
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
       ),
     );
   }

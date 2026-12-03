@@ -1,5 +1,8 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
+import '../../core/theme.dart';
 import '../../localization/strings.dart';
 import '../../widgets/async_view.dart';
 
@@ -135,77 +138,372 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+      ),
       body: AsyncView<Map<String, dynamic>>(
         future: _doctor,
         onRetry: () => setState(() => _doctor = _loadDoctor()),
-        builder: (context, d) =>
-            ListView(padding: const EdgeInsets.all(16), children: [
-          Text(d['fullName'], style: Theme.of(context).textTheme.headlineSmall),
-          Text('${d['specialization']} · ${d['clinicName']}'),
-          const SizedBox(height: 8),
-          Text(
-              '⭐ ${d['rating']} (${d['reviewsCount']})   ${d['experienceYears']} y   ${d['languages'] ?? ''}'),
-          Text('${d['consultationPrice']} UZS',
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 16),
-          SegmentedButton<String>(
-            segments: [
-              ButtonSegment(
-                  value: 'IN_PERSON', label: Text(Strings.t('inPerson'))),
-              if (d['onlineAvailable'] == true)
+        builder: (context, d) => ListView(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+          children: [
+            _doctorHero(d),
+            const SizedBox(height: 24),
+            Text(
+              Strings.t('bookingType'),
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 10),
+            SegmentedButton<String>(
+              segments: [
                 ButtonSegment(
-                    value: 'ONLINE', label: Text(Strings.t('online'))),
-            ],
-            selected: {_type},
-            onSelectionChanged: (s) => setState(() => _type = s.first),
-          ),
-          const SizedBox(height: 16),
-          Text(Strings.t('chooseDate'),
-              style: Theme.of(context).textTheme.titleMedium),
-          SizedBox(
-            height: 64,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              for (var i = 0; i < 7; i++)
-                _dayChip(DateTime.now().add(Duration(days: i))),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          Text(Strings.t('chooseTime'),
-              style: Theme.of(context).textTheme.titleMedium),
-          SizedBox(
-            height: 140,
-            child: AsyncView<List<dynamic>>(
-              future: _slots,
-              onRetry: () => setState(_loadSlots),
-              isEmpty: (s) => s.isEmpty,
-              builder: (_, slots) => Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final s in slots)
-                  ActionChip(
-                    label: Text(_hhmm(s as String)),
-                    onPressed: _openingBooking ? null : () => _book(s, d),
+                    value: 'IN_PERSON', label: Text(Strings.t('inPerson'))),
+                if (d['onlineAvailable'] == true)
+                  ButtonSegment(
+                      value: 'ONLINE', label: Text(Strings.t('online'))),
+              ],
+              selected: {_type},
+              onSelectionChanged: (s) => setState(() => _type = s.first),
+            ),
+            const SizedBox(height: 22),
+            Text(
+              Strings.t('chooseDate'),
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 58,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (var i = 0; i < 7; i++)
+                    _dayChip(DateTime.now().add(Duration(days: i))),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              Strings.t('chooseTime'),
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 10),
+            _timeSlots(d),
+            if (_openingBooking)
+              const Padding(
+                padding: EdgeInsets.only(top: 14),
+                child: LinearProgressIndicator(),
+              ),
+            const SizedBox(height: 18),
+            _frostedPanel(
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: theme.colorScheme.primary.withAlpha(22),
+                    foregroundColor: theme.colorScheme.primary,
+                    child: const Icon(Icons.verified_user_outlined),
                   ),
-              ]),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      Strings.t('shareRecords'),
+                      style: theme.textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    tooltip: Strings.t('shareRecords'),
+                    onPressed: _share,
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            ),
+            const SizedBox(height: 26),
+            Text(
+              Strings.t('reviews'),
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            for (final review in d['reviews'] as List)
+              _reviewTile(review as Map<String, dynamic>),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _doctorHero(Map<String, dynamic> doctor) {
+    final name = doctor['fullName'] as String;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(28),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppTheme.pine, AppTheme.teal.withAlpha(225)],
+                ),
+              ),
             ),
           ),
-          if (_openingBooking)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: LinearProgressIndicator(),
+          Positioned(
+            top: -54,
+            right: -34,
+            child: Container(
+              width: 180,
+              height: 180,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppTheme.citron.withAlpha(35),
+              ),
             ),
-          OutlinedButton.icon(
-              onPressed: _share,
-              icon: const Icon(Icons.verified_user),
-              label: Text(Strings.t('shareRecords'))),
-          const SizedBox(height: 16),
-          Text(Strings.t('reviews'),
-              style: Theme.of(context).textTheme.titleMedium),
-          for (final r in d['reviews'] as List)
-            ListTile(
-                title: Text('★' * (r['rating'] as int)),
-                subtitle: Text(r['comment'] ?? '')),
-        ]),
+          ),
+          BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white.withAlpha(42),
+                border: Border.all(color: Colors.white.withAlpha(100)),
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const CircleAvatar(
+                        radius: 32,
+                        backgroundColor: AppTheme.citron,
+                        foregroundColor: AppTheme.pine,
+                        child: Icon(
+                          Icons.medical_services_outlined,
+                          size: 29,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              doctor['specialization'] as String,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyLarge
+                                  ?.copyWith(
+                                    color: Colors.white.withAlpha(225),
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    doctor['clinicName'] as String,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Colors.white.withAlpha(220),
+                        ),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _heroTag(
+                        Icons.star_rounded,
+                        '${doctor['rating']} (${doctor['reviewsCount']})',
+                      ),
+                      _heroTag(
+                        Icons.workspace_premium_outlined,
+                        '${doctor['experienceYears']} y',
+                      ),
+                      _heroTag(
+                        Icons.payments_outlined,
+                        '${doctor['consultationPrice']} UZS',
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _heroTag(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white.withAlpha(38),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: Colors.white.withAlpha(74)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: AppTheme.citron),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _timeSlots(Map<String, dynamic> doctor) {
+    return FutureBuilder<List<dynamic>>(
+      future: _slots,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return _frostedPanel(
+            child: const SizedBox(
+              height: 54,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
+        if (snapshot.hasError) {
+          return _frostedPanel(
+            child: Row(
+              children: [
+                Expanded(child: Text('${snapshot.error}')),
+                TextButton.icon(
+                  onPressed: () => setState(_loadSlots),
+                  icon: const Icon(Icons.refresh),
+                  label: Text(Strings.t('retry')),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+          );
+        }
+
+        final slots = snapshot.data ?? const <dynamic>[];
+        if (slots.isEmpty) {
+          return _frostedPanel(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Center(child: Text(Strings.t('noSlots'))),
+            ),
+          );
+        }
+
+        return _frostedPanel(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final slot in slots)
+                ActionChip(
+                  label: Text(_hhmm(slot as String)),
+                  onPressed: _openingBooking ? null : () => _book(slot, doctor),
+                  backgroundColor:
+                      Theme.of(context).colorScheme.surface.withAlpha(190),
+                  side: BorderSide(
+                    color: Theme.of(context).colorScheme.primary.withAlpha(48),
+                  ),
+                ),
+            ],
+          ),
+          padding: const EdgeInsets.all(14),
+        );
+      },
+    );
+  }
+
+  Widget _frostedPanel({
+    required Widget child,
+    EdgeInsetsGeometry padding = const EdgeInsets.all(14),
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: scheme.surface.withAlpha(225),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: scheme.outlineVariant.withAlpha(170)),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.pine.withAlpha(14),
+                blurRadius: 18,
+                offset: const Offset(0, 7),
+              ),
+            ],
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _reviewTile(Map<String, dynamic> review) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.star_rounded, color: AppTheme.teal),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('★' * (review['rating'] as int)),
+                  if (review['comment'] != null &&
+                      (review['comment'] as String).isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(review['comment'] as String),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

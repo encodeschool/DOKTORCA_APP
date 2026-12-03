@@ -7,6 +7,7 @@ import '../emergency/emergency_screen.dart';
 import '../family/family_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../prescriptions/prescriptions_screen.dart';
+import '../../widgets/glass_surface.dart';
 
 /// Home: greeting, search, upcoming appointment, family and quick actions (all from the API).
 class HomeScreen extends StatefulWidget {
@@ -71,12 +72,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         )),
                   ]),
                 ),
-                Container(
+                GlassSurface(
                   padding: const EdgeInsets.fromLTRB(20, 18, 12, 18),
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
+                  radius: 24,
+                  tint: scheme.primary.withAlpha(232),
                   child: Row(children: [
                     Expanded(
                       child: Column(
@@ -114,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(16))),
                 ),
                 const SizedBox(height: 20),
-                Card(
+                GlassSurface(
                   child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor: scheme.primaryContainer,

@@ -19,15 +19,22 @@ class DoctorCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(children: [
-            CircleAvatar(radius: 28, backgroundColor: scheme.primaryContainer, child: const Icon(Icons.person)),
+            CircleAvatar(
+                radius: 28,
+                backgroundColor: scheme.primaryContainer,
+                child: const Icon(Icons.person)),
             const SizedBox(width: 14),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(doctor.fullName, style: Theme.of(context).textTheme.titleMedium),
-                Text('${doctor.specialization} · ${doctor.clinicName}'),
-                const SizedBox(height: 4),
-                Text('⭐ ${doctor.rating}   ${doctor.distanceKm.toStringAsFixed(1)} ${Strings.t('km')}'),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(doctor.fullName,
+                        style: Theme.of(context).textTheme.titleMedium),
+                    Text('${doctor.specialization} · ${doctor.clinicName}'),
+                    const SizedBox(height: 4),
+                    Text(
+                        '⭐ ${doctor.rating}   ${doctor.distanceKm.toStringAsFixed(1)} ${Strings.t('km')}'),
+                  ]),
             ),
             FilledButton(
               onPressed: onBook,

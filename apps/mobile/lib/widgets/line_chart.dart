@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Minimal line chart for growth and vitals. Pass values in time order.
 class LineChart extends StatelessWidget {
-  const LineChart({super.key, required this.values, this.color, this.height = 160});
+  const LineChart(
+      {super.key, required this.values, this.color, this.height = 160});
   final List<double> values;
   final Color? color;
   final double height;
@@ -12,7 +13,9 @@ class LineChart extends StatelessWidget {
     return SizedBox(
       height: height,
       width: double.infinity,
-      child: CustomPaint(painter: _Painter(values, color ?? Theme.of(context).colorScheme.secondary)),
+      child: CustomPaint(
+          painter: _Painter(
+              values, color ?? Theme.of(context).colorScheme.secondary)),
     );
   }
 }
@@ -29,10 +32,16 @@ class _Painter extends CustomPainter {
     final max = values.reduce((a, b) => a > b ? a : b);
     final range = (max - min).abs() < 0.0001 ? 1.0 : max - min;
     Offset point(int i) => Offset(
-          values.length == 1 ? size.width / 2 : i * size.width / (values.length - 1),
+          values.length == 1
+              ? size.width / 2
+              : i * size.width / (values.length - 1),
           size.height - 12 - (values[i] - min) / range * (size.height - 24),
         );
-    final line = Paint()..color = color..strokeWidth = 4..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
+    final line = Paint()
+      ..color = color
+      ..strokeWidth = 4
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
     final path = Path()..moveTo(point(0).dx, point(0).dy);
     for (var i = 1; i < values.length; i++) {
       path.lineTo(point(i).dx, point(i).dy);

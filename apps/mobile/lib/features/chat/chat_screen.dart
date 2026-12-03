@@ -35,7 +35,11 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _refresh() async {
     try {
       final list = await _api.get('/messages/with/${widget.peerId}') as List;
-      if (mounted) setState(() { _messages = list; _error = null; });
+      if (mounted)
+        setState(() {
+          _messages = list;
+          _error = null;
+        });
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     }
@@ -46,7 +50,8 @@ class _ChatScreenState extends State<ChatScreen> {
     final body = _text.text;
     _text.clear();
     try {
-      await _api.post('/messages', body: {'recipientId': widget.peerId, 'body': body});
+      await _api.post('/messages',
+          body: {'recipientId': widget.peerId, 'body': body});
       await _refresh();
     } on ApiException catch (e) {
       setState(() => _error = e.message);
@@ -58,7 +63,8 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.peerName)),
       body: Column(children: [
-        if (_error != null) Padding(padding: const EdgeInsets.all(8), child: Text(_error!)),
+        if (_error != null)
+          Padding(padding: const EdgeInsets.all(8), child: Text(_error!)),
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.all(12),
@@ -69,8 +75,12 @@ class _ChatScreenState extends State<ChatScreen> {
               return Align(
                 alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                 child: Card(
-                  color: mine ? Theme.of(context).colorScheme.primaryContainer : null,
-                  child: Padding(padding: const EdgeInsets.all(12), child: Text(m['body'])),
+                  color: mine
+                      ? Theme.of(context).colorScheme.primaryContainer
+                      : null,
+                  child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(m['body'])),
                 ),
               );
             },
@@ -80,7 +90,12 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: Row(children: [
-              Expanded(child: TextField(controller: _text, onSubmitted: (_) => _send(), decoration: InputDecoration(hintText: Strings.t('message')))),
+              Expanded(
+                  child: TextField(
+                      controller: _text,
+                      onSubmitted: (_) => _send(),
+                      decoration:
+                          InputDecoration(hintText: Strings.t('message')))),
               IconButton(onPressed: _send, icon: const Icon(Icons.send)),
             ]),
           ),

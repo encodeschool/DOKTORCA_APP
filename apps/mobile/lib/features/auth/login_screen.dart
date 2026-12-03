@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
 import '../../localization/strings.dart';
+import '../../widgets/glass_surface.dart';
 
 /// Sign in or create an account. On success [onSignedIn] switches the app to the main screens.
 class LoginScreen extends StatefulWidget {
@@ -217,101 +218,114 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _formPanel(BuildContext context, {required bool wide}) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      color: scheme.surface,
-      padding: EdgeInsets.symmetric(
-          horizontal: wide ? 42 : 22, vertical: wide ? 48 : 30),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(Strings.t(_registering ? 'register' : 'login').toUpperCase(),
-                  style: text.labelMedium?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.4,
-                  )),
-              const SizedBox(height: 12),
-              Text(Strings.t(_registering ? 'register' : 'authWelcome'),
-                  style: text.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w800, letterSpacing: -0.8)),
-              const SizedBox(height: 8),
-              Text(
-                  Strings.t(
-                      _registering ? 'authRegisterIntro' : 'authLoginIntro'),
-                  style: text.bodyMedium
-                      ?.copyWith(color: scheme.onSurfaceVariant, height: 1.5)),
-              const SizedBox(height: 24),
-              SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(value: false, label: Text(Strings.t('login'))),
-                  ButtonSegment(
-                      value: true, label: Text(Strings.t('register'))),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: wide ? 42 : 16,
+          vertical: wide ? 48 : 30,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: GlassSurface(
+              padding: EdgeInsets.all(wide ? 32 : 22),
+              radius: 28,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                      Strings.t(_registering ? 'register' : 'login')
+                          .toUpperCase(),
+                      style: text.labelMedium?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.4,
+                      )),
+                  const SizedBox(height: 12),
+                  Text(Strings.t(_registering ? 'register' : 'authWelcome'),
+                      style: text.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+                  const SizedBox(height: 8),
+                  Text(
+                      Strings.t(_registering
+                          ? 'authRegisterIntro'
+                          : 'authLoginIntro'),
+                      style: text.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant, height: 1.5)),
+                  const SizedBox(height: 24),
+                  SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                          value: false, label: Text(Strings.t('login'))),
+                      ButtonSegment(
+                          value: true, label: Text(Strings.t('register'))),
+                    ],
+                    selected: {_registering},
+                    onSelectionChanged: (selection) => setState(() {
+                      _registering = selection.first;
+                      _error = null;
+                    }),
+                  ),
+                  const SizedBox(height: 22),
+                  if (_registering) ...[
+                    TextField(
+                      controller: _name,
+                      textCapitalization: TextCapitalization.words,
+                      decoration:
+                          InputDecoration(labelText: Strings.t('fullName')),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  TextField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    decoration: InputDecoration(
+                      labelText: Strings.t('email'),
+                      prefixIcon: const Icon(Icons.mail_outline_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _password,
+                    obscureText: true,
+                    autofillHints: [
+                      _registering
+                          ? AutofillHints.newPassword
+                          : AutofillHints.password
+                    ],
+                    decoration: InputDecoration(
+                      labelText: Strings.t('password'),
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                    ),
+                  ),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child:
+                          Text(_error!, style: TextStyle(color: scheme.error)),
+                    ),
+                  const SizedBox(height: 22),
+                  FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    child: _busy
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : Text(Strings.t(_registering ? 'register' : 'login')),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(Strings.t('authPrivacyNote'),
+                      textAlign: TextAlign.center,
+                      style: text.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant)),
                 ],
-                selected: {_registering},
-                onSelectionChanged: (selection) => setState(() {
-                  _registering = selection.first;
-                  _error = null;
-                }),
               ),
-              const SizedBox(height: 22),
-              if (_registering) ...[
-                TextField(
-                  controller: _name,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(labelText: Strings.t('fullName')),
-                ),
-                const SizedBox(height: 14),
-              ],
-              TextField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                decoration: InputDecoration(
-                  labelText: Strings.t('email'),
-                  prefixIcon: const Icon(Icons.mail_outline_rounded),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _password,
-                obscureText: true,
-                autofillHints: [
-                  _registering
-                      ? AutofillHints.newPassword
-                      : AutofillHints.password
-                ],
-                decoration: InputDecoration(
-                  labelText: Strings.t('password'),
-                  prefixIcon: const Icon(Icons.lock_outline_rounded),
-                ),
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: Text(_error!, style: TextStyle(color: scheme.error)),
-                ),
-              const SizedBox(height: 22),
-              FilledButton(
-                onPressed: _busy ? null : _submit,
-                child: _busy
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text(Strings.t(_registering ? 'register' : 'login')),
-              ),
-              const SizedBox(height: 14),
-              Text(Strings.t('authPrivacyNote'),
-                  textAlign: TextAlign.center,
-                  style:
-                      text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-            ],
+            ),
           ),
         ),
       ),

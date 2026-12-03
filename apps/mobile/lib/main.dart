@@ -8,6 +8,8 @@ import 'features/health/health_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'localization/strings.dart';
+import 'widgets/app_backdrop.dart';
+import 'widgets/glass_bottom_bar.dart';
 
 void main() => runApp(const SalomatApp());
 
@@ -41,6 +43,13 @@ class _SalomatAppState extends State<SalomatApp> {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
+        builder: (context, child) => Stack(
+          fit: StackFit.expand,
+          children: [
+            const AppBackdrop(),
+            if (child != null) child,
+          ],
+        ),
         home: _signedIn == null
             ? const Scaffold(body: Center(child: CircularProgressIndicator()))
             : RootShell(
@@ -104,6 +113,8 @@ class _RootShellState extends State<RootShell> {
 
   @override
   Widget build(BuildContext context) {
+    final bottomBarSpace =
+        _index == 1 ? 0.0 : GlassBottomBar.reservedHeight(context);
     final pages = <Widget>[
       if (widget.isSignedIn)
         HomeScreen(onOpenDoctors: () => _navigateTo(1))
@@ -125,10 +136,14 @@ class _RootShellState extends State<RootShell> {
         const SizedBox.shrink(),
     ];
     return Scaffold(
-      body: IndexedStack(index: _index, children: pages),
+      extendBody: true,
+      body: Padding(
+        padding: EdgeInsets.only(bottom: bottomBarSpace),
+        child: IndexedStack(index: _index, children: pages),
+      ),
       bottomNavigationBar: _index == 1
           ? null
-          : NavigationBar(
+          : GlassBottomBar(
               selectedIndex: _index,
               onDestinationSelected: _navigateTo,
               destinations: [

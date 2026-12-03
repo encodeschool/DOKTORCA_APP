@@ -11,7 +11,8 @@ class NotificationsScreen extends StatefulWidget {
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   late Future<List<dynamic>> _future = _load();
-  Future<List<dynamic>> _load() async => await ApiClient.instance.get('/notifications') as List;
+  Future<List<dynamic>> _load() async =>
+      await ApiClient.instance.get('/notifications') as List;
 
   @override
   Widget build(BuildContext context) {
@@ -21,18 +22,28 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         future: _future,
         onRetry: () => setState(() => _future = _load()),
         isEmpty: (l) => l.isEmpty,
-        builder: (_, items) => ListView(children: [
-          for (final n in items)
-            ListTile(
-              leading: Icon(n['read'] == true ? Icons.notifications_none : Icons.notifications_active),
-              title: Text(n['title']),
-              subtitle: n['body'] == null ? null : Text(n['body']),
-              onTap: () async {
-                await ApiClient.instance.post('/notifications/${n['id']}/read');
-                setState(() => _future = _load());
-              },
-            ),
-        ]),
+        builder: (_, items) => ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            for (final n in items)
+              Card(
+                child: ListTile(
+                  leading: Icon(
+                    n['read'] == true
+                        ? Icons.notifications_none
+                        : Icons.notifications_active,
+                  ),
+                  title: Text(n['title']),
+                  subtitle: n['body'] == null ? null : Text(n['body']),
+                  onTap: () async {
+                    await ApiClient.instance
+                        .post('/notifications/${n['id']}/read');
+                    setState(() => _future = _load());
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -7,6 +7,7 @@ import com.salomat.health.auth.AuthDtos.AcceptDoctorInvitationRequest;
 import com.salomat.health.auth.AuthDtos.DoctorRegistrationReceipt;
 import com.salomat.health.auth.AuthDtos.DoctorRegistrationRequest;
 import com.salomat.health.auth.AuthDtos.TokenResponse;
+import com.salomat.health.auth.AuthDtos.VerificationPurpose;
 import com.salomat.health.common.BusinessException;
 import com.salomat.health.doctor.Doctor;
 import com.salomat.health.doctor.DoctorApplication;
@@ -48,6 +49,7 @@ public class DoctorOnboardingService {
     private final DoctorInvitationMailer mailer;
     private final NotificationService notifications;
     private final JwtService jwt;
+    private final SmsVerificationService smsVerification;
     private final String adminBaseUrl;
 
     public DoctorOnboardingService(UserRepository users, DoctorRepository doctors,
@@ -55,6 +57,7 @@ public class DoctorOnboardingService {
                                    DoctorInvitationRepository invitations,
                                    PasswordEncoder passwordEncoder, DoctorInvitationMailer mailer,
                                    NotificationService notifications, JwtService jwt,
+                                   SmsVerificationService smsVerification,
                                    @Value("${app.admin.base-url:http://localhost:5174}") String adminBaseUrl) {
         this.users = users;
         this.doctors = doctors;
@@ -64,6 +67,7 @@ public class DoctorOnboardingService {
         this.mailer = mailer;
         this.notifications = notifications;
         this.jwt = jwt;
+        this.smsVerification = smsVerification;
         this.adminBaseUrl = adminBaseUrl.replaceAll("/+$", "");
     }
 
@@ -71,10 +75,13 @@ public class DoctorOnboardingService {
     public DoctorRegistrationReceipt registerDoctor(DoctorRegistrationRequest request) {
         String email = normalizeEmail(request.email());
         ensureEmailAvailable(email);
+        smsVerification.consume(request.verificationToken(), email, request.phoneNumber(),
+                VerificationPurpose.DOCTOR);
 
         User user = new User();
         user.setEmail(email);
         user.setFullName(request.fullName().trim());
+        user.setPhoneNumber(request.phoneNumber().trim());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setRole(Role.DOCTOR_PENDING);
         users.save(user);

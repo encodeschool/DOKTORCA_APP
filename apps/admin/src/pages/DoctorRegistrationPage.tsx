@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AuthShell from "../components/AuthShell";
 import { useI18n } from "../i18n";
@@ -9,6 +9,8 @@ const INITIAL_FORM: DoctorRegistrationRequest = {
   fullName: "",
   email: "",
   password: "",
+  phoneNumber: "",
+  verificationToken: "",
   specialization: "",
   clinicName: "",
   address: "",
@@ -33,6 +35,46 @@ export default function DoctorRegistrationPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [verificationCode, setVerificationCode] = useState("");
+  const [resendSeconds, setResendSeconds] = useState(0);
+  const [verificationInfo, setVerificationInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resendSeconds === 0) return;
+    const timer = window.setTimeout(
+      () => setResendSeconds((seconds) => Math.max(0, seconds - 1)),
+      1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [resendSeconds]);
+
+  function resetVerification() {
+    setChallengeId(null);
+    setVerificationCode("");
+    setResendSeconds(0);
+    setVerificationInfo(null);
+  }
+
+  async function requestCode() {
+    setError(null);
+    setVerificationInfo(null);
+    setSaving(true);
+    try {
+      const challenge = await api.requestDoctorRegistrationCode(
+        form.email,
+        form.phoneNumber,
+      );
+      setChallengeId(challenge.challengeId);
+      setVerificationCode("");
+      setResendSeconds(60);
+      setVerificationInfo(t("verificationCodeSent"));
+    } catch (requestError: unknown) {
+      setError(messageOf(requestError, t("requestFailed")));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,14 +83,24 @@ export default function DoctorRegistrationPage() {
       setError(t("passwordMismatch"));
       return;
     }
+    if (!challengeId || !verificationCode) {
+      setError(t("verifyPhoneBeforeSubmit"));
+      return;
+    }
 
     setSaving(true);
     try {
+      const ticket = await api.verifyRegistrationCode(
+        challengeId,
+        verificationCode,
+      );
       await api.registerDoctor({
         ...form,
         latitude: Number(form.latitude),
         longitude: Number(form.longitude),
         email: form.email.trim(),
+        phoneNumber: form.phoneNumber.trim(),
+        verificationToken: ticket.verificationToken,
       });
       setSubmitted(true);
     } catch (requestError: unknown) {
@@ -87,7 +139,10 @@ export default function DoctorRegistrationPage() {
           <label className="directory-field">
             <span>{t("email")}</span>
             <input required type="email" maxLength={255} autoComplete="email" value={form.email}
-              onChange={(event) => setForm({ ...form, email: event.target.value })} />
+              onChange={(event) => {
+                setForm({ ...form, email: event.target.value });
+                resetVerification();
+              }} />
           </label>
           <label className="directory-field">
             <span>{t("password")}</span>
@@ -99,6 +154,36 @@ export default function DoctorRegistrationPage() {
             <input required type="password" minLength={8} maxLength={72} autoComplete="new-password" value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)} />
           </label>
+          <label className="directory-field">
+            <span>{t("phoneNumber")}</span>
+            <input required type="tel" maxLength={16} autoComplete="tel"
+              pattern="\\+[1-9][0-9]{7,14}" placeholder="+998901234567"
+              value={form.phoneNumber}
+              onChange={(event) => {
+                setForm({ ...form, phoneNumber: event.target.value });
+                resetVerification();
+              }} />
+          </label>
+          <div className="directory-field">
+            <span>{t("verificationCode")}</span>
+            <div className="directory-inline-actions">
+              <button type="button" className="verification-send"
+                disabled={saving || resendSeconds > 0}
+                onClick={() => void requestCode()}>
+                {challengeId
+                  ? resendSeconds > 0
+                    ? `${t("resendVerificationCode")} (${resendSeconds}s)`
+                    : t("resendVerificationCode")
+                  : t("sendVerificationCode")}
+              </button>
+              {challengeId && (
+                <input required inputMode="numeric" autoComplete="one-time-code"
+                  maxLength={6} pattern="[0-9]{6}" value={verificationCode}
+                  onChange={(event) => setVerificationCode(event.target.value)} />
+              )}
+            </div>
+            {verificationInfo && <small role="status">{verificationInfo}</small>}
+          </div>
           <label className="directory-field">
             <span>{t("specialization")}</span>
             <input required maxLength={80} value={form.specialization}

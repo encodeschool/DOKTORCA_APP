@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
 
 public final class AuthDtos {
@@ -16,7 +17,23 @@ public final class AuthDtos {
 
     public record RegisterRequest(@Email @NotBlank String email,
                                   @Size(min = 8, max = 72) String password,
-                                  @NotBlank String fullName) {}
+                                  @NotBlank String fullName,
+                                  @NotBlank @Pattern(regexp = "^\\+[1-9][0-9]{7,14}$") String phoneNumber,
+                                  @NotBlank String verificationToken) {}
+
+    public enum VerificationPurpose { PATIENT, DOCTOR }
+
+    public record RequestSmsCodeRequest(
+            @Email @NotBlank String email,
+            @NotBlank @Pattern(regexp = "^\\+[1-9][0-9]{7,14}$") String phoneNumber,
+            @NotNull VerificationPurpose purpose) {}
+
+    public record VerifySmsCodeRequest(@NotBlank String challengeId,
+                                       @NotBlank @Pattern(regexp = "^[0-9]{6}$") String code) {}
+
+    public record SmsCodeChallenge(String challengeId, java.time.Instant expiresAt) {}
+
+    public record SmsVerificationTicket(String verificationToken) {}
 
     public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
 
@@ -28,6 +45,8 @@ public final class AuthDtos {
             @Email @NotBlank String email,
             @NotBlank @Size(min = 8, max = 72) String password,
             @NotBlank @Size(max = 150) String fullName,
+            @NotBlank @Pattern(regexp = "^\\+[1-9][0-9]{7,14}$") String phoneNumber,
+            @NotBlank String verificationToken,
             @NotBlank @Size(max = 80) String specialization,
             @NotBlank @Size(max = 150) String clinicName,
             @Size(max = 255) String address,

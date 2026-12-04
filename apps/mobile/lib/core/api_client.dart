@@ -33,9 +33,46 @@ class ApiClient {
     await Session.save(data['accessToken'], data['refreshToken']);
   }
 
-  Future<void> register(String fullName, String email, String password) async {
+  Future<String> requestRegistrationCode(
+      String email, String phoneNumber, String purpose) async {
+    final result = await _send(
+      'POST',
+      '/auth/registration/request-code',
+      body: {
+        'email': email.trim(),
+        'phoneNumber': phoneNumber.trim(),
+        'purpose': purpose,
+      },
+      auth: false,
+    );
+    return result['challengeId'] as String;
+  }
+
+  Future<String> verifyRegistrationCode(String challengeId, String code) async {
+    final result = await _send(
+      'POST',
+      '/auth/registration/verify-code',
+      body: {'challengeId': challengeId, 'code': code},
+      auth: false,
+    );
+    return result['verificationToken'] as String;
+  }
+
+  Future<void> register(
+    String fullName,
+    String email,
+    String password,
+    String phoneNumber,
+    String verificationToken,
+  ) async {
     final data = await _send('POST', '/auth/register',
-        body: {'fullName': fullName, 'email': email, 'password': password},
+        body: {
+          'fullName': fullName,
+          'email': email.trim(),
+          'password': password,
+          'phoneNumber': phoneNumber.trim(),
+          'verificationToken': verificationToken,
+        },
         auth: false);
     await Session.save(data['accessToken'], data['refreshToken']);
   }

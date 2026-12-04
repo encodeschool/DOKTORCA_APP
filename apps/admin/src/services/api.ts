@@ -2,6 +2,8 @@ const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080/api/v1";
 
 export interface ApiError { code: string; message: string; details: string[] }
 export interface Tokens { accessToken: string; refreshToken: string; role: string }
+export interface SmsCodeChallenge { challengeId: string; expiresAt: string }
+export interface SmsVerificationTicket { verificationToken: string }
 
 export interface NearbyDoctor {
   id: number; fullName: string; specialization: string; clinicName: string;
@@ -32,7 +34,9 @@ export interface DoctorApplication {
   experienceYears: number; consultationPrice: number; languages?: string | null;
   onlineAvailable: boolean; submittedAt: string;
 }
-export type DoctorRegistrationRequest = NewDoctor & { email: string; password: string };
+export type DoctorRegistrationRequest = NewDoctor & {
+  email: string; password: string; phoneNumber: string; verificationToken: string;
+};
 export interface DoctorRegistrationReceipt { status: string; message: string }
 export interface NewPlace {
   type: FacilityType; name: string; address: string; city: string; phone: string;
@@ -69,12 +73,13 @@ export const NOTIFICATIONS_UPDATED_EVENT = "salomat:notifications-updated";
 
 /** The only place that talks to the backend. Pages never call fetch directly. */
 async function request<T>(path: string, init: RequestInit = {}, allowRefresh = true): Promise<T> {
-  const token = localStorage.getItem("accessToken");
+  const isAuthRequest = path.startsWith("/auth/");
+  const token = isAuthRequest ? null : localStorage.getItem("accessToken");
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers },
   });
-  if (res.status === 401 && token && allowRefresh && !path.startsWith("/auth/")) {
+  if (res.status === 401 && token && allowRefresh && !isAuthRequest) {
     const refreshToken = localStorage.getItem("refreshToken");
     if (refreshToken) {
       const refreshResponse = await fetch(`${API_URL}/auth/refresh`, {
@@ -115,7 +120,13 @@ export const session = {
 };
 
 export const api = {
-  login: (email: string, password: string) => post<Tokens>("/auth/login", { email, password }),
+  login: (email: string, password: string) => post<Tokens>("/auth/login", { email: email.trim(), password }),
+  requestDoctorRegistrationCode: (email: string, phoneNumber: string) =>
+    post<SmsCodeChallenge>("/auth/registration/request-code", {
+      email: email.trim(), phoneNumber: phoneNumber.trim(), purpose: "DOCTOR",
+    }),
+  verifyRegistrationCode: (challengeId: string, code: string) =>
+    post<SmsVerificationTicket>("/auth/registration/verify-code", { challengeId, code }),
   registerDoctor: (registration: DoctorRegistrationRequest) =>
     post<DoctorRegistrationReceipt>("/auth/register-doctor", registration),
   acceptDoctorInvitation: (token: string, password: string) =>

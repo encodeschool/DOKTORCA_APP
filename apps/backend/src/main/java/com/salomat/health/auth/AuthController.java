@@ -9,10 +9,23 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
     private final AuthService service;
     private final DoctorOnboardingService doctorOnboarding;
+    private final SmsVerificationService smsVerification;
 
-    public AuthController(AuthService service, DoctorOnboardingService doctorOnboarding) {
+    public AuthController(AuthService service, DoctorOnboardingService doctorOnboarding,
+                          SmsVerificationService smsVerification) {
         this.service = service;
         this.doctorOnboarding = doctorOnboarding;
+        this.smsVerification = smsVerification;
+    }
+
+    @PostMapping("/registration/request-code")
+    public SmsCodeChallenge requestRegistrationCode(@Valid @RequestBody RequestSmsCodeRequest req) {
+        return smsVerification.requestCode(req);
+    }
+
+    @PostMapping("/registration/verify-code")
+    public SmsVerificationTicket verifyRegistrationCode(@Valid @RequestBody VerifySmsCodeRequest req) {
+        return smsVerification.verifyCode(req);
     }
 
     @PostMapping("/register")

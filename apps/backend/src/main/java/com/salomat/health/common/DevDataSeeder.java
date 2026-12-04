@@ -51,7 +51,10 @@ public class DevDataSeeder implements CommandLineRunner {
     }
 
     private User create(String email, String name, Role role) {
-        return users.findByEmailIgnoreCase(email).orElseGet(() -> {
+        return users.findByEmailIgnoreCase(email).map(existing -> {
+            existing.setPasswordHash(encoder.encode(password));
+            return users.save(existing);
+        }).orElseGet(() -> {
             User u = new User();
             u.setEmail(email);
             u.setFullName(name);

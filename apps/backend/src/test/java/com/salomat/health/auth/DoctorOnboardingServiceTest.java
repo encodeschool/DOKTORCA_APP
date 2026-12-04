@@ -50,9 +50,10 @@ class DoctorOnboardingServiceTest {
     private final DoctorInvitationMailer mailer = mock(DoctorInvitationMailer.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final JwtService jwt = mock(JwtService.class);
+    private final SmsVerificationService smsVerification = mock(SmsVerificationService.class);
     private final DoctorOnboardingService service = new DoctorOnboardingService(
             users, doctors, applications, invitations, encoder, mailer, notifications,
-            jwt, "http://localhost:5174/");
+            jwt, smsVerification, "http://localhost:5174/");
 
     @Test
     void selfRegistrationCreatesPrivatePendingApplication() {
@@ -70,8 +71,11 @@ class DoctorOnboardingServiceTest {
         ArgumentCaptor<DoctorApplication> applicationCaptor = ArgumentCaptor.forClass(DoctorApplication.class);
         verify(users).save(userCaptor.capture());
         verify(applications).save(applicationCaptor.capture());
+        verify(smsVerification).consume("verified-ticket", "doctor@example.com",
+                "+998901234567", AuthDtos.VerificationPurpose.DOCTOR);
         assertEquals(Role.DOCTOR_PENDING, userCaptor.getValue().getRole());
         assertEquals("doctor@example.com", userCaptor.getValue().getEmail());
+        assertEquals("+998901234567", userCaptor.getValue().getPhoneNumber());
         assertEquals(userCaptor.getValue().getId(), applicationCaptor.getValue().getUserId());
         assertEquals(DoctorApplication.Status.PENDING, applicationCaptor.getValue().getStatus());
         assertEquals("PENDING", receipt.status());
@@ -89,7 +93,8 @@ class DoctorOnboardingServiceTest {
         user.setRole(Role.DOCTOR_PENDING);
         when(users.findByEmailIgnoreCase("doctor@example.com")).thenReturn(Optional.of(user));
         when(encoder.matches("securepass", "stored-hash")).thenReturn(true);
-        AuthService auth = new AuthService(users, encoder, jwt, mock(FamilyService.class));
+        AuthService auth = new AuthService(users, encoder, jwt, mock(FamilyService.class),
+                mock(SmsVerificationService.class));
 
         BusinessException error = assertThrows(BusinessException.class,
                 () -> auth.login(new AuthDtos.LoginRequest("doctor@example.com", "securepass")));
@@ -231,7 +236,8 @@ class DoctorOnboardingServiceTest {
 
     private DoctorRegistrationRequest applicationRequest() {
         return new DoctorRegistrationRequest(" Doctor@Example.com ", "securepass", "Dr. Example",
-                "Cardiology", "Central Clinic", null, "Tashkent", 41.3111, 69.2797, 8,
-                new BigDecimal("125000.00"), "Uzbek, Russian", true);
+                "+998901234567", "verified-ticket", "Cardiology", "Central Clinic", null,
+                "Tashkent", 41.3111, 69.2797, 8, new BigDecimal("125000.00"),
+                "Uzbek, Russian", true);
     }
 }

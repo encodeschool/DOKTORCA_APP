@@ -28,6 +28,7 @@ Edit `.env` before the first start:
 - `JWT_SECRET`: any text of **32+ characters**
 - `STORAGE_ENCRYPTION_KEY`: output of `openssl rand -base64 32` (Windows without openssl: use any 32 random bytes, base64 encoded)
 - `DATABASE_PASSWORD`: your choice
+- `SMS_GATEWAY_TOKEN`: generate with `openssl rand -hex 32` to enable SMS verification. Enter the same value in the Android gateway app; leave blank to disable SMS registration.
 - Doctor self-registration is available from the admin sign-in screen; admins review requests under **Directory → Doctor applications**.
 - To send invitations when adding doctors, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and optionally `SMTP_FROM`. Gmail requires a Google App Password (not your regular account password). Keep these secrets only in `.env`; do not share them in chat or commit them. `ADMIN_BASE_URL` controls the invitation link (default `http://localhost:3000`). Without SMTP, doctors can still self-register and await approval, but email invitations cannot be sent.
 
@@ -51,6 +52,9 @@ flutter run --dart-define=API_URL=http://10.0.2.2:8080/api/v1     # Android emul
 ```
 The setup script creates the android/ios folders, adds permissions, removes the sample test, installs packages and applies the logo. On a real phone use your computer's LAN IP instead of `10.0.2.2`. The script enables cleartext HTTP for development only; use HTTPS in production.
 
+### SMS phone verification
+Patient signup and doctor applications send verification codes through the dedicated Android gateway phone. Set `SMS_GATEWAY_TOKEN` in `.env` (or in the backend process environment for a non-Docker run), start the backend, open **SMS gateway** from the mobile sign-in screen on the Android phone with the Ucell SIM, enter the reachable API URL and the same token, grant SMS permission, and keep the gateway screen open while the phone is plugged in. On the emulator use `http://10.0.2.2:8080/api/v1`; on a physical development phone use the computer's LAN IP. Deployed servers must use HTTPS. The gateway token is stored in Android secure storage; do not share or commit it. The Android SMS permission is intended for this privately distributed gateway app, not general Play Store distribution.
+
 ## Run without Docker
 - Backend: PostgreSQL with PostGIS on localhost:5432 (db/user/password `salomat`), then `cd apps/backend && STORAGE_ENCRYPTION_KEY=<base64> SPRING_PROFILES_ACTIVE=dev mvn spring-boot:run` (Java 21).
 - Admin/Web: `cd apps/admin` (or `apps/web`) `&& npm install && npm run dev`. Type check: `npm run typecheck`.
@@ -71,9 +75,9 @@ The setup script creates the android/ios folders, adds permissions, removes the 
 If something still fails, send me the **first error line** of the log (`docker compose logs backend`) and I will fix it.
 
 ## What is built
-Auth (JWT, refresh, doctor applications and one-time invitations) · OpenStreetMap maps (tiles, Nominatim geocoding, Overpass search) · nearest doctors/clinics/hospitals/labs/pharmacies (PostGIS) · slots, booking, cancel, complete · verified reviews · family & children · growth/BMI/vitals · vaccination passport · medical timeline · prescriptions (integrity hash) · consent + audit log · doctor–patient chat · notifications and reminders · Health Journey · emergency Health ID · encrypted local document storage · admin dashboard · uz/ru/en · light/dark.
+Auth (JWT, refresh, SMS-verified patient and doctor signup, one-time doctor invitations) · OpenStreetMap maps (tiles, Nominatim geocoding, Overpass search) · nearest doctors/clinics/hospitals/labs/pharmacies (PostGIS) · slots, booking, cancel, complete · verified reviews · family & children · growth/BMI/vitals · vaccination passport · medical timeline · prescriptions (integrity hash) · consent + audit log · doctor–patient chat · notifications and reminders · Health Journey · emergency Health ID · encrypted local document storage · admin dashboard · uz/ru/en · light/dark.
 
-**Not built yet:** WebSocket queue/live push, video telemedicine, payments, pharmacy reservation, AI features, wearables, pregnancy/mental-health modules, MFA/OTP, Firebase push, clinic admin panel, analytics, offline mode, document upload screens in the web apps.
+**Not built yet:** WebSocket queue/live push, video telemedicine, payments, pharmacy reservation, AI features, wearables, pregnancy/mental-health modules, login MFA, Firebase push, clinic admin panel, analytics, offline mode, document upload screens in the web apps.
 
 ## Verification status (honest)
 No Docker, Maven or Flutter was available where this was written, so a full build could not be run. What **was** checked: Java syntax with javac (no syntax errors; dependency symbols cannot resolve offline), all Lombok accessors and Spring Data query names against the entities, all project imports, TypeScript type check of `admin` and `web` (with simplified React typings), bracket balance in all Java/Dart/TS files, Dart imports and translation keys. This pass found and fixed real bugs from the previous version (missing `Doctor.userId`, missing Vite types, TypeScript union error, wrong 401/403 behaviour, Postgres alias casing, missing SPA routing in nginx). Please run the smoke test and report anything that still fails.

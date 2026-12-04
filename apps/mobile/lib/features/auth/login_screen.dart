@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
 import '../../localization/strings.dart';
 import '../../widgets/glass_surface.dart';
+import 'sms_gateway_screen.dart';
 
 /// Sign in or create an account. On success [onSignedIn] switches the app to the main screens.
 class LoginScreen extends StatefulWidget {
@@ -20,28 +23,98 @@ class _LoginScreenState extends State<LoginScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _phone = TextEditingController();
+  final _code = TextEditingController();
   bool _registering = false;
   bool _busy = false;
+  String? _challengeId;
+  String? _info;
   String? _error;
+  Timer? _resendTimer;
+  int _resendSeconds = 0;
 
   @override
   void dispose() {
     _name.dispose();
     _email.dispose();
     _password.dispose();
+    _phone.dispose();
+    _code.dispose();
+    _resendTimer?.cancel();
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  void _resetVerification() {
+    _challengeId = null;
+    _code.clear();
+    _info = null;
+    _resendTimer?.cancel();
+    _resendSeconds = 0;
+  }
+
+  void _startResendCooldown() {
+    _resendTimer?.cancel();
+    setState(() {
+      _info = Strings.t('verificationCodeSent');
+      _resendSeconds = 60;
+    });
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _resendSeconds = _resendSeconds > 0 ? _resendSeconds - 1 : 0;
+        if (_resendSeconds == 0) timer.cancel();
+      });
+    });
+  }
+
+  Future<void> _requestCode() async {
     setState(() {
       _busy = true;
       _error = null;
+      _info = null;
+    });
+    try {
+      _challengeId = await ApiClient.instance.requestRegistrationCode(
+        _email.text.trim(),
+        _phone.text.trim(),
+        'PATIENT',
+      );
+      _code.clear();
+      if (mounted) _startResendCooldown();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_registering && _challengeId == null) {
+      await _requestCode();
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _info = null;
     });
     try {
       final api = ApiClient.instance;
       if (_registering) {
+        final ticket = await api.verifyRegistrationCode(
+          _challengeId!,
+          _code.text.trim(),
+        );
         await api.register(
-            _name.text.trim(), _email.text.trim(), _password.text);
+          _name.text.trim(),
+          _email.text.trim(),
+          _password.text,
+          _phone.text.trim(),
+          ticket,
+        );
       } else {
         await api.login(_email.text.trim(), _password.text);
       }
@@ -267,6 +340,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     onSelectionChanged: (selection) => setState(() {
                       _registering = selection.first;
                       _error = null;
+                      _resetVerification();
                     }),
                   ),
                   const SizedBox(height: 22),
@@ -287,6 +361,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       labelText: Strings.t('email'),
                       prefixIcon: const Icon(Icons.mail_outline_rounded),
                     ),
+                    onChanged: (_) => setState(_resetVerification),
                   ),
                   const SizedBox(height: 14),
                   TextField(
@@ -302,6 +377,50 @@ class _LoginScreenState extends State<LoginScreen> {
                       prefixIcon: const Icon(Icons.lock_outline_rounded),
                     ),
                   ),
+                  if (_registering) ...[
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      autofillHints: const [AutofillHints.telephoneNumber],
+                      decoration: InputDecoration(
+                        labelText: Strings.t('phoneNumber'),
+                        hintText: '+998901234567',
+                        prefixIcon: const Icon(Icons.phone_outlined),
+                      ),
+                      onChanged: (_) => setState(_resetVerification),
+                    ),
+                    if (_challengeId != null) ...[
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _code,
+                        keyboardType: TextInputType.number,
+                        autofillHints: const [AutofillHints.oneTimeCode],
+                        maxLength: 6,
+                        decoration: InputDecoration(
+                          labelText: Strings.t('verificationCode'),
+                          prefixIcon: const Icon(Icons.verified_user_outlined),
+                          counterText: '',
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed:
+                              _busy || _resendSeconds > 0 ? null : _requestCode,
+                          child: Text(_resendSeconds > 0
+                              ? '${Strings.t('resendVerificationCode')} (${_resendSeconds}s)'
+                              : Strings.t('resendVerificationCode')),
+                        ),
+                      ),
+                    ],
+                  ],
+                  if (_info != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child:
+                          Text(_info!, style: TextStyle(color: scheme.primary)),
+                    ),
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 14),
@@ -316,13 +435,26 @@ class _LoginScreenState extends State<LoginScreen> {
                             width: 20,
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(Strings.t(_registering ? 'register' : 'login')),
+                        : Text(Strings.t(_registering
+                            ? _challengeId == null
+                                ? 'sendVerificationCode'
+                                : 'verifyCreateAccount'
+                            : 'login')),
                   ),
                   const SizedBox(height: 14),
                   Text(Strings.t('authPrivacyNote'),
                       textAlign: TextAlign.center,
                       style: text.bodySmall
                           ?.copyWith(color: scheme.onSurfaceVariant)),
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const SmsGatewayScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.sms_outlined, size: 18),
+                    label: Text(Strings.t('smsGatewayTitle')),
+                  ),
                 ],
               ),
             ),

@@ -17,6 +17,8 @@ public class User {
     private String email;
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
+    @Column(name = "phone_number", unique = true)
+    private String phoneNumber;
     @Column(name = "full_name", nullable = false)
     private String fullName;
     @Enumerated(EnumType.STRING)

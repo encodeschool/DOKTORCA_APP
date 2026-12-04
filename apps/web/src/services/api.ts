@@ -2,6 +2,9 @@ const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080/api/v1";
 
 export interface ApiError { code: string; message: string; details: string[] }
 export interface Tokens { accessToken: string; refreshToken: string; role: string }
+export type RegistrationPurpose = "PATIENT" | "DOCTOR";
+export interface SmsCodeChallenge { challengeId: string; expiresAt: string }
+export interface SmsVerificationTicket { verificationToken: string }
 export interface NearbyDoctor {
   id: number; fullName: string; specialization: string; clinicName: string;
   rating: number; consultationPrice: number; latitude: number; longitude: number; distanceKm: number;
@@ -64,12 +67,13 @@ async function refreshTokens(): Promise<boolean> {
 
 /** The only place that talks to the backend. Refreshes the token once when it has expired. */
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
-  const token = localStorage.getItem("accessToken");
+  const isAuthRequest = path.startsWith("/auth/");
+  const token = isAuthRequest ? null : localStorage.getItem("accessToken");
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers },
   });
-  if (res.status === 401 && retry && (await refreshTokens())) return request<T>(path, init, false);
+  if (res.status === 401 && retry && !isAuthRequest && (await refreshTokens())) return request<T>(path, init, false);
   if (!res.ok) {
     const err: ApiError = await res.json().catch(() => ({ code: "NETWORK", message: "Request failed", details: [] }));
     throw err;
@@ -80,8 +84,17 @@ const get = <T,>(path: string) => request<T>(path);
 const post = <T,>(path: string, body?: unknown) => request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined });
 
 export const api = {
-  login: (email: string, password: string) => post<Tokens>("/auth/login", { email, password }),
-  register: (fullName: string, email: string, password: string) => post<Tokens>("/auth/register", { fullName, email, password }),
+  login: (email: string, password: string) => post<Tokens>("/auth/login", { email: email.trim(), password }),
+  requestRegistrationCode: (email: string, phoneNumber: string, purpose: RegistrationPurpose) =>
+    post<SmsCodeChallenge>("/auth/registration/request-code", {
+      email: email.trim(), phoneNumber: phoneNumber.trim(), purpose,
+    }),
+  verifyRegistrationCode: (challengeId: string, code: string) =>
+    post<SmsVerificationTicket>("/auth/registration/verify-code", { challengeId, code }),
+  register: (fullName: string, email: string, password: string, phoneNumber: string, verificationToken: string) =>
+    post<Tokens>("/auth/register", {
+      fullName, email: email.trim(), password, phoneNumber: phoneNumber.trim(), verificationToken,
+    }),
   nearbyDoctors: (lat: number, lon: number, radius: number, specialization?: string) => {
     const q = new URLSearchParams({ latitude: String(lat), longitude: String(lon), radius: String(radius) });
     if (specialization) q.set("specialization", specialization);

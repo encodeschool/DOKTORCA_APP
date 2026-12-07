@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location helps find nearby doctors and clinics.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Salomat reads your steps and recorded heart-rate data to show daily activity and trends.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

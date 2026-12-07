@@ -16,6 +16,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   Future<List<dynamic>> _load() async =>
       await ApiClient.instance.get('/documents') as List;
 
+  void _reload() {
+    if (!mounted) return;
+    setState(() {
+      _future = _load();
+    });
+  }
+
   Future<void> _upload() async {
     final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -31,7 +38,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             : 'image/jpeg';
     try {
       await ApiClient.instance.uploadDocument(file.name, file.bytes!, type);
-      setState(() => _future = _load());
+      _reload();
     } on ApiException catch (e) {
       if (mounted)
         ScaffoldMessenger.of(context)
@@ -49,7 +56,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           label: Text(Strings.t('upload'))),
       body: AsyncView<List<dynamic>>(
         future: _future,
-        onRetry: () => setState(() => _future = _load()),
+        onRetry: _reload,
         isEmpty: (l) => l.isEmpty,
         builder: (_, items) => ListView(
           padding: const EdgeInsets.all(12),
@@ -64,7 +71,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () async {
                       await ApiClient.instance.delete('/documents/${d['id']}');
-                      setState(() => _future = _load());
+                      _reload();
                     },
                   ),
                 ),

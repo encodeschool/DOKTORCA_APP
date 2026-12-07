@@ -14,13 +14,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<List<dynamic>> _load() async =>
       await ApiClient.instance.get('/notifications') as List;
 
+  void _reload() {
+    if (!mounted) return;
+    setState(() {
+      _future = _load();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(Strings.t('notifications'))),
       body: AsyncView<List<dynamic>>(
         future: _future,
-        onRetry: () => setState(() => _future = _load()),
+        onRetry: _reload,
         isEmpty: (l) => l.isEmpty,
         builder: (_, items) => ListView(
           padding: const EdgeInsets.all(12),
@@ -38,7 +45,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   onTap: () async {
                     await ApiClient.instance
                         .post('/notifications/${n['id']}/read');
-                    setState(() => _future = _load());
+                    _reload();
                   },
                 ),
               ),

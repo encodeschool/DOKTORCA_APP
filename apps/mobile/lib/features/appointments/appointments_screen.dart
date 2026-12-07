@@ -17,7 +17,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
 
   Future<List<dynamic>> _load() async =>
       await _api.get('/appointments/mine') as List;
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    if (!mounted) return;
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _cancel(String id) async {
     await _api.delete('/appointments/$id');
@@ -78,7 +83,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         onRetry: _reload,
         isEmpty: (l) => l.isEmpty,
         builder: (_, items) => RefreshIndicator(
-          onRefresh: () async => _reload(),
+          onRefresh: () async {
+            _reload();
+          },
           child: ListView.builder(
             padding: const EdgeInsets.all(12),
             itemCount: items.length,

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1030" viewBox="0 0 1280 1030" role="img" aria-labelledby="title description">
+  <title id="title">ESP32 wrist-band prototype wiring map</title>
+  <desc id="description">Connection map for the ESP32, MAX30102, MPU6050, buttons, potentiometer, LED, resistor, and buzzer using the exact prototype GPIO pins.</desc>
+  <defs>
+    <style>
+      .bg{fill:#f1f5f3}.card{fill:#fff;stroke:#d7e2de;stroke-width:2}.ink{fill:#152c32;font-family:Arial,sans-serif}.muted{fill:#52686a;font-family:Arial,sans-serif}.title{font-size:30px;font-weight:700}.heading{font-size:18px;font-weight:700}.text{font-size:15px}.small{font-size:13px}.wire{stroke-width:6;stroke-linecap:round}.green{stroke:#268a65}.yellow{stroke:#cf9d24}.red{stroke:#d74e4e}.black{stroke:#263a40}.orange{stroke:#e17b35}.purple{stroke:#8168c2}.blue{stroke:#3685b5}.cyan{stroke:#29a1ad}.border{stroke:#d7e2de;stroke-width:1}
+    </style>
+  </defs>
+  <rect class="bg" width="1280" height="1030" rx="28"/>
+  <text class="ink title" x="48" y="58">Connection map</text>
+  <text class="muted text" x="48" y="88">Use a common ground. Signal colors match the Wokwi diagram; wire colors are a guide, not an electrical requirement.</text>
+
+  <g transform="translate(48 120)">
+    <rect class="card" width="1184" height="122" rx="18"/>
+    <rect x="22" y="22" width="180" height="78" rx="12" fill="#176d63"/>
+    <text fill="#fff" font-family="Arial,sans-serif" font-size="16" font-weight="700" x="43" y="56">ESP32 DevKit</text>
+    <text fill="#d8e9e3" font-family="Arial,sans-serif" font-size="13" x="48" y="79">prototype GPIOs</text>
+    <text class="ink heading" x="236" y="41">I2C bus shared by both sensors</text>
+    <circle cx="251" cy="68" r="6" fill="#268a65"/>
+    <line class="wire green" x1="269" y1="68" x2="387" y2="68"/>
+    <text class="ink text" x="405" y="73">GPIO 21 / SDA</text>
+    <text class="muted text" x="575" y="73">→ MAX30102 SDA and MPU6050 SDA</text>
+    <circle cx="251" cy="96" r="6" fill="#cf9d24"/>
+    <line class="wire yellow" x1="269" y1="96" x2="387" y2="96"/>
+    <text class="ink text" x="405" y="101">GPIO 22 / SCL</text>
+    <text class="muted text" x="575" y="101">→ MAX30102 SCL and MPU6050 SCL</text>
+  </g>
+
+  <g transform="translate(48 258)">
+    <rect class="card" width="1184" height="195" rx="18"/>
+    <text class="ink heading" x="24" y="35">Power and shared ground</text>
+    <text class="muted small" x="24" y="58">Only use 3.3 V with compatible breakout boards.</text>
+    <line class="border" x1="24" y1="73" x2="1160" y2="73"/>
+    <circle cx="48" cy="105" r="7" fill="#d74e4e"/><line class="wire red" x1="68" y1="105" x2="196" y2="105"/>
+    <text class="ink text" x="214" y="110">3V3</text>
+    <text class="muted text" x="320" y="110">→ MAX30102 VIN · MPU6050 VCC · potentiometer VCC</text>
+    <circle cx="48" cy="146" r="7" fill="#263a40"/><line class="wire black" x1="68" y1="146" x2="196" y2="146"/>
+    <text class="ink text" x="214" y="151">GND</text>
+    <text class="muted text" x="320" y="151">→ MAX30102 GND · MPU6050 GND · potentiometer GND</text>
+    <circle cx="48" cy="177" r="7" fill="#263a40"/><line class="wire black" x1="68" y1="177" x2="196" y2="177"/>
+    <text class="muted text" x="214" y="182">same GND rail</text>
+    <text class="muted text" x="320" y="182">→ both button return terminals · LED cathode · buzzer pin 2</text>
+  </g>
+
+  <g transform="translate(48 469)">
+    <rect class="card" width="1184" height="206" rx="18"/>
+    <text class="ink heading" x="24" y="36">Inputs</text>
+    <text class="muted small" x="24" y="59">Buttons use INPUT_PULLUP, so a press reads LOW.</text>
+    <line class="border" x1="24" y1="73" x2="1160" y2="73"/>
+    <circle cx="48" cy="107" r="7" fill="#e17b35"/><line class="wire orange" x1="68" y1="107" x2="196" y2="107"/>
+    <text class="ink text" x="214" y="112">GPIO 13</text>
+    <text class="muted text" x="320" y="112">→ red SOS button terminal 1; other side → GND</text>
+    <circle cx="48" cy="148" r="7" fill="#29a1ad"/><line class="wire cyan" x1="68" y1="148" x2="196" y2="148"/>
+    <text class="ink text" x="214" y="153">GPIO 14</text>
+    <text class="muted text" x="320" y="153">→ green Step test button terminal 1; other side → GND</text>
+    <circle cx="48" cy="188" r="7" fill="#8168c2"/><line class="wire purple" x1="68" y1="188" x2="196" y2="188"/>
+    <text class="ink text" x="214" y="193">GPIO 34</text>
+    <text class="muted text" x="320" y="193">→ potentiometer SIG (analog BPM fallback; simulator only)</text>
+  </g>
+
+  <g transform="translate(48 691)">
+    <rect class="card" width="1184" height="206" rx="18"/>
+    <text class="ink heading" x="24" y="36">Outputs</text>
+    <line class="border" x1="24" y1="57" x2="1160" y2="57"/>
+    <circle cx="48" cy="94" r="7" fill="#e17b35"/><line class="wire orange" x1="68" y1="94" x2="196" y2="94"/>
+    <text class="ink text" x="214" y="99">GPIO 2</text>
+    <text class="muted text" x="320" y="99">→ 220 Ω resistor → LED anode; LED cathode → GND</text>
+    <circle cx="48" cy="136" r="7" fill="#3685b5"/><line class="wire blue" x1="68" y1="136" x2="196" y2="136"/>
+    <text class="ink text" x="214" y="141">GPIO 27</text>
+    <text class="muted text" x="320" y="141">→ buzzer pin 1; buzzer pin 2 → GND</text>
+    <rect x="24" y="160" width="1136" height="32" rx="9" fill="#fff0e3"/>
+    <text class="ink small" x="38" y="181">Physical buzzer current may exceed GPIO limits: use a suitable transistor driver. GPIO 2 is a boot-strapping pin; reassess it for real hardware.</text>
+  </g>
+
+  <text class="muted small" x="48" y="933">This is the prototype's logical pin map, not a PCB layout. Check module labels and voltage requirements before wiring real parts.</text>
+  <text class="muted small" x="48" y="955">For a physical build, never power a raw MAX30102 sensor directly: use a correctly regulated breakout/module.</text>
+</svg>

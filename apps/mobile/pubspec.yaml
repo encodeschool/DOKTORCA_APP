@@ -19,6 +19,8 @@ dependencies:
   permission_handler: ^11.3.1
   url_launcher: ^6.3.0
   file_picker: ^11.0.3
+  health: ^13.3.1
+  home_widget: ^0.10.0
 
 dev_dependencies:
   flutter_test:

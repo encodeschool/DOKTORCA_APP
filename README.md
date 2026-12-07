@@ -18,6 +18,9 @@ docker-compose.yml   postgres+postgis, redis, backend, admin, web
 ```
 Each app is independent: own `package.json`/`pom.xml`/`pubspec.yaml`, own Dockerfile, deployable separately.
 
+### Wokwi health-band prototype
+The ESP32/Wokwi wearable is a simulator and bench prototype, not a production or medical device. See the [build guide](apps/wokwi-health-band/docs/README.md) for illustrated components and wiring, local setup, and production gaps.
+
 ## Start everything (Docker)
 Requirements: Docker Desktop (4 GB+ memory). The first build downloads dependencies and needs internet.
 ```bash
@@ -77,7 +80,7 @@ If something still fails, send me the **first error line** of the log (`docker c
 ## What is built
 Auth (JWT, refresh, SMS-verified patient and doctor signup, one-time doctor invitations) · OpenStreetMap maps (tiles, Nominatim geocoding, Overpass search) · nearest doctors/clinics/hospitals/labs/pharmacies (PostGIS) · slots, booking, cancel, complete · verified reviews · family & children · growth/BMI/vitals · vaccination passport · medical timeline · prescriptions (integrity hash) · consent + audit log · doctor–patient chat · notifications and reminders · Health Journey · emergency Health ID · encrypted local document storage · admin dashboard · uz/ru/en · light/dark.
 
-**Not built yet:** WebSocket queue/live push, video telemedicine, payments, pharmacy reservation, AI features, wearables, pregnancy/mental-health modules, login MFA, Firebase push, clinic admin panel, analytics, offline mode, document upload screens in the web apps.
+**Not built yet:** WebSocket queue/live push, video telemedicine, payments, pharmacy reservation, AI features, production-ready wearable hardware/telemetry (a Wokwi demo exists), pregnancy/mental-health modules, login MFA, Firebase push, clinic admin panel, analytics, offline mode, document upload screens in the web apps.
 
 ## Verification status (honest)
 No Docker, Maven or Flutter was available where this was written, so a full build could not be run. What **was** checked: Java syntax with javac (no syntax errors; dependency symbols cannot resolve offline), all Lombok accessors and Spring Data query names against the entities, all project imports, TypeScript type check of `admin` and `web` (with simplified React typings), bracket balance in all Java/Dart/TS files, Dart imports and translation keys. This pass found and fixed real bugs from the previous version (missing `Doctor.userId`, missing Vite types, TypeScript union error, wrong 401/403 behaviour, Postgres alias casing, missing SPA routing in nginx). Please run the smoke test and report anything that still fails.

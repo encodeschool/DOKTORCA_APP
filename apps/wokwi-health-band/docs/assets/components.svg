@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" role="img" aria-labelledby="title description">
+  <title id="title">Salomat Wokwi wrist-band prototype components</title>
+  <desc id="description">Original vector illustrations of the ESP32 development board, MAX30102 and MPU6050 breakout boards, buttons, pulse simulation potentiometer, and alarm output parts.</desc>
+  <defs>
+    <style>
+      .bg{fill:#f1f5f3}.card{fill:#fff;stroke:#d7e2de;stroke-width:2}.ink{fill:#152c32;font-family:Arial,sans-serif}.muted{fill:#52686a;font-family:Arial,sans-serif}.title{font-size:30px;font-weight:700}.name{font-size:20px;font-weight:700}.note{font-size:15px}.small{font-size:13px}.board{fill:#176d63}.metal{fill:#d7b668}.chip{fill:#183c43}.sensor{fill:#183c43}.line{stroke:#152c32;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+    </style>
+  </defs>
+  <rect class="bg" width="1280" height="760" rx="28"/>
+  <text class="ink title" x="48" y="58">Prototype parts</text>
+  <text class="muted note" x="48" y="88">Wokwi-inspired original drawings. Use the pin labels in the wiring guide when assembling.</text>
+
+  <g transform="translate(40 118)">
+    <rect class="card" width="385" height="265" rx="20"/>
+    <rect class="board" x="145" y="28" width="95" height="177" rx="12"/>
+    <rect fill="#dbe8df" x="174" y="14" width="37" height="25" rx="3"/>
+    <rect class="chip" x="163" y="70" width="59" height="48" rx="5"/>
+    <rect fill="#8fb5a5" x="171" y="136" width="43" height="32" rx="4"/>
+    <g class="metal">
+      <rect x="131" y="47" width="14" height="8" rx="2"/><rect x="131" y="68" width="14" height="8" rx="2"/><rect x="131" y="89" width="14" height="8" rx="2"/><rect x="131" y="110" width="14" height="8" rx="2"/><rect x="131" y="131" width="14" height="8" rx="2"/><rect x="131" y="152" width="14" height="8" rx="2"/><rect x="131" y="173" width="14" height="8" rx="2"/>
+      <rect x="240" y="47" width="14" height="8" rx="2"/><rect x="240" y="68" width="14" height="8" rx="2"/><rect x="240" y="89" width="14" height="8" rx="2"/><rect x="240" y="110" width="14" height="8" rx="2"/><rect x="240" y="131" width="14" height="8" rx="2"/><rect x="240" y="152" width="14" height="8" rx="2"/><rect x="240" y="173" width="14" height="8" rx="2"/>
+    </g>
+    <text class="ink name" x="24" y="232">ESP32 DevKit</text>
+    <text class="muted note" x="24" y="254">Wokwi: ESP32 DevKit C V4</text>
+  </g>
+
+  <g transform="translate(448 118)">
+    <rect class="card" width="385" height="265" rx="20"/>
+    <rect fill="#dfe8ff" stroke="#7186c0" stroke-width="2" x="120" y="42" width="145" height="137" rx="12"/>
+    <circle cx="192" cy="106" r="37" fill="#263d69"/>
+    <circle cx="192" cy="106" r="25" fill="#be4560"/>
+    <circle cx="183" cy="98" r="7" fill="#f3a5a9"/>
+    <circle cx="203" cy="113" r="6" fill="#f3a5a9"/>
+    <text class="ink small" x="151" y="66">MAX30102</text>
+    <text class="ink name" x="24" y="232">MAX30102 breakout</text>
+    <text class="muted note" x="24" y="254">Pulse/optical sensor; use a breakout board</text>
+  </g>
+
+  <g transform="translate(856 118)">
+    <rect class="card" width="385" height="265" rx="20"/>
+    <rect fill="#dfe8ff" stroke="#7186c0" stroke-width="2" x="120" y="42" width="145" height="137" rx="12"/>
+    <rect class="sensor" x="157" y="76" width="72" height="68" rx="8"/>
+    <path d="M170 91h46M170 103h46M170 115h46M170 127h46" stroke="#92afad" stroke-width="3"/>
+    <circle cx="136" cy="57" r="4" fill="#7186c0"/><circle cx="249" cy="57" r="4" fill="#7186c0"/>
+    <circle cx="136" cy="164" r="4" fill="#7186c0"/><circle cx="249" cy="164" r="4" fill="#7186c0"/>
+    <text class="ink name" x="24" y="232">MPU6050 breakout</text>
+    <text class="muted note" x="24" y="254">Accelerometer/gyroscope for motion steps</text>
+  </g>
+
+  <g transform="translate(40 407)">
+    <rect class="card" width="385" height="265" rx="20"/>
+    <rect x="95" y="59" width="76" height="67" rx="12" fill="#e55454"/>
+    <rect x="209" y="59" width="76" height="67" rx="12" fill="#45a77f"/>
+    <circle cx="133" cy="91" r="18" fill="#fff" opacity=".8"/>
+    <circle cx="247" cy="91" r="18" fill="#fff" opacity=".8"/>
+    <path d="M116 132v27m34-27v27m80-27v27m34-27v27" class="line"/>
+    <text class="ink name" x="24" y="210">Two momentary buttons</text>
+    <text class="muted note" x="24" y="234">Red: hold SOS 3 seconds · Green: add a test step</text>
+    <text class="muted small" x="24" y="254">Each switch connects its GPIO to GND when pressed.</text>
+  </g>
+
+  <g transform="translate(448 407)">
+    <rect class="card" width="385" height="265" rx="20"/>
+    <circle cx="192" cy="95" r="62" fill="#d8e6e2" stroke="#86a59e" stroke-width="4"/>
+    <circle cx="192" cy="95" r="35" fill="#f4f7f5" stroke="#86a59e" stroke-width="3"/>
+    <path d="M192 95l22-22" class="line"/>
+    <circle cx="192" cy="95" r="6" fill="#152c32"/>
+    <text class="ink name" x="24" y="210">Potentiometer</text>
+    <text class="muted note" x="24" y="234">Wokwi-only fallback pulse control</text>
+    <text class="muted small" x="24" y="254">Not used as a real pulse sensor.</text>
+  </g>
+
+  <g transform="translate(856 407)">
+    <rect class="card" width="385" height="265" rx="20"/>
+    <path d="M103 89h43l20-29v89l-20-29h-43z" fill="#e55454" stroke="#a53c43" stroke-width="3"/>
+    <path d="M184 77h18m-18 25h18m-18 25h18" class="line"/>
+    <rect x="205" y="68" width="58" height="68" rx="7" fill="#e8dcc0" stroke="#ab9567" stroke-width="3"/>
+    <path d="M216 70v64m11-64v64m12-64v64m11-64v64" stroke="#9d604e" stroke-width="3"/>
+    <circle cx="306" cy="100" r="38" fill="#d6e0e0" stroke="#8ba0a2" stroke-width="3"/>
+    <circle cx="306" cy="100" r="24" fill="#233e46"/>
+    <text class="ink name" x="24" y="210">Alert output</text>
+    <text class="muted note" x="24" y="234">Red LED + 220 Ω resistor and buzzer</text>
+    <text class="muted small" x="24" y="254">Buzzer is a simulator alert, not an SOS service.</text>
+  </g>
+
+  <text class="muted small" x="48" y="718">Breadboard, jumper wires, and USB power are also needed for a bench prototype.</text>
+</svg>

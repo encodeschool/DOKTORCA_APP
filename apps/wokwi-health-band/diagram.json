@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "author": "Salomat wearable health band prototype",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-max30102",
+      "id": "pulse",
+      "top": -130,
+      "left": 310,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-mpu6050",
+      "id": "motion",
+      "top": 110,
+      "left": 310,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "sos",
+      "top": 250,
+      "left": 310,
+      "attrs": {
+        "color": "red",
+        "label": "Hold 3s: SOS"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "walk",
+      "top": 360,
+      "left": 310,
+      "attrs": {
+        "color": "green",
+        "label": "Step test"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pulseInput",
+      "top": 480,
+      "left": 300,
+      "attrs": {
+        "value": "0.28"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "alertLed",
+      "top": 10,
+      "left": 430,
+      "attrs": {
+        "color": "red",
+        "label": "SOS"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "ledResistor",
+      "top": 10,
+      "left": 500,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": 100,
+      "left": 450,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    ["esp:21", "pulse:SDA", "green", ["v0"]],
+    ["esp:22", "pulse:SCL", "yellow", ["v0"]],
+    ["esp:3V3", "pulse:VIN", "red", ["v0"]],
+    ["esp:GND.1", "pulse:GND", "black", ["v0"]],
+    ["esp:21", "motion:SDA", "green", ["v0"]],
+    ["esp:22", "motion:SCL", "yellow", ["v0"]],
+    ["esp:3V3", "motion:VCC", "red", ["v0"]],
+    ["esp:GND.1", "motion:GND", "black", ["v0"]],
+    ["esp:13", "sos:1.l", "orange", ["v0"]],
+    ["esp:GND.1", "sos:2.l", "black", ["v0"]],
+    ["esp:14", "walk:1.l", "green", ["v0"]],
+    ["esp:GND.1", "walk:2.l", "black", ["v0"]],
+    ["esp:34", "pulseInput:SIG", "purple", ["v0"]],
+    ["esp:3V3", "pulseInput:VCC", "red", ["v0"]],
+    ["esp:GND.1", "pulseInput:GND", "black", ["v0"]],
+    ["esp:2", "ledResistor:1", "orange", ["v0"]],
+    ["ledResistor:2", "alertLed:A", "red", ["h0"]],
+    ["alertLed:C", "esp:GND.1", "black", ["v0"]],
+    ["esp:27", "buzzer:1", "blue", ["v0"]],
+    ["esp:GND.1", "buzzer:2", "black", ["v0"]]
+  ],
+  "dependencies": {}
+}

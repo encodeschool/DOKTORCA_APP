@@ -41,6 +41,13 @@ class _HomeScreenState extends State<HomeScreen> {
   void _open(Widget screen) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
+  void _reload() {
+    if (!mounted) return;
+    setState(() {
+      _future = _load();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -48,12 +55,14 @@ class _HomeScreenState extends State<HomeScreen> {
       body: SafeArea(
         child: AsyncView<Map<String, dynamic>>(
           future: _future,
-          onRetry: () => setState(() => _future = _load()),
+          onRetry: _reload,
           builder: (context, data) {
             final next = data['next'];
             final scheme = Theme.of(context).colorScheme;
             return RefreshIndicator(
-              onRefresh: () async => setState(() => _future = _load()),
+              onRefresh: () async {
+                _reload();
+              },
               child: ListView(padding: const EdgeInsets.all(20), children: [
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),

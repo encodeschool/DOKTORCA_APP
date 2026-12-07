@@ -52,7 +52,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(title: Text(Strings.t('profile'))),
       body: AsyncView<Map<String, dynamic>>(
         future: _future,
-        onRetry: () => setState(() => _future = _load()),
+        onRetry: () {
+          if (!mounted) return;
+          setState(() {
+            _future = _load();
+          });
+        },
         builder: (context, me) => ListView(
           padding: const EdgeInsets.all(16),
           children: [

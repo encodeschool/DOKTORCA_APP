@@ -4,7 +4,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import '../../core/api_client.dart';
 import '../../core/config.dart';
+import '../../core/theme.dart';
 import '../../localization/strings.dart';
+import '../../widgets/glass_surface.dart';
 import 'doctor.dart';
 import 'doctor_card.dart';
 import 'doctor_detail_screen.dart';
@@ -545,11 +547,9 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   Widget _mapManipulationControls() {
     final scheme = Theme.of(context).colorScheme;
     final showNorthReset = _rotation.abs() > 0.5;
-    return Material(
-      color: scheme.surface.withAlpha(245),
-      elevation: 5,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
+    return GlassSurface(
+      radius: 17,
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -559,7 +559,8 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             icon: const Icon(Icons.add),
             constraints: const BoxConstraints.tightFor(width: 44, height: 44),
           ),
-          Divider(height: 1, color: scheme.outlineVariant),
+          Divider(
+              height: 1, indent: 8, endIndent: 8, color: scheme.outlineVariant),
           IconButton(
             tooltip: Strings.t('zoomOut'),
             onPressed: () => _zoomBy(-1),
@@ -567,7 +568,11 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             constraints: const BoxConstraints.tightFor(width: 44, height: 44),
           ),
           if (showNorthReset) ...[
-            Divider(height: 1, color: scheme.outlineVariant),
+            Divider(
+                height: 1,
+                indent: 8,
+                endIndent: 8,
+                color: scheme.outlineVariant),
             IconButton(
               tooltip: Strings.t('resetNorth'),
               onPressed: _resetNorth,
@@ -582,7 +587,6 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       drawer: _navigationDrawer(),
       body: LayoutBuilder(
@@ -618,21 +622,9 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                     markers: [
                       Marker(
                         point: _center,
-                        width: 20,
-                        height: 20,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: scheme.primary,
-                            border: Border.all(color: Colors.white, width: 3),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withAlpha(55),
-                                blurRadius: 8,
-                              ),
-                            ],
-                          ),
-                        ),
+                        width: 34,
+                        height: 34,
+                        child: _currentLocationMarker(),
                       ),
                       for (final item in _items)
                         Marker(
@@ -689,7 +681,6 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   }
 
   Widget _mapSearchControls() {
-    final scheme = Theme.of(context).colorScheme;
     return Positioned(
       top: 0,
       left: 0,
@@ -697,76 +688,67 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  Material(
-                    elevation: 5,
-                    shadowColor: Colors.black.withAlpha(35),
-                    color: scheme.surface,
-                    shape: const CircleBorder(),
-                    child: Builder(
+              GlassSurface(
+                radius: 21,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  children: [
+                    Builder(
                       builder: (scaffoldContext) => IconButton(
                         tooltip: Strings.t('menu'),
                         onPressed: () =>
                             Scaffold.of(scaffoldContext).openDrawer(),
-                        icon: const Icon(Icons.menu_rounded),
+                        icon: const Icon(Icons.menu_open_rounded),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Material(
-                      elevation: 5,
-                      shadowColor: Colors.black.withAlpha(35),
-                      borderRadius: BorderRadius.circular(16),
-                      color: scheme.surface,
+                    Expanded(
                       child: TextField(
                         controller: _city,
                         textInputAction: TextInputAction.search,
                         onSubmitted: (_) => _searchCity(),
                         decoration: InputDecoration(
                           hintText: Strings.t('searchCity'),
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: _searching
-                              ? const Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2),
-                                  ),
-                                )
-                              : IconButton(
-                                  tooltip: Strings.t('search'),
-                                  onPressed: _searchCity,
-                                  icon: const Icon(Icons.arrow_forward),
-                                ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide.none,
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            color: AppTheme.teal.withAlpha(220),
                           ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide.none,
+                          isDense: true,
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 13,
+                            horizontal: 2,
                           ),
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 14),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 9),
-                  Material(
-                    elevation: 5,
-                    shadowColor: Colors.black.withAlpha(35),
-                    color: scheme.surface,
-                    shape: const CircleBorder(),
-                    child: IconButton(
+                    if (_searching)
+                      const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    else
+                      IconButton(
+                        tooltip: Strings.t('search'),
+                        onPressed: _searchCity,
+                        icon: const Icon(Icons.arrow_forward_rounded),
+                      ),
+                    Container(
+                      width: 1,
+                      height: 28,
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                    IconButton(
                       tooltip: Strings.t('currentLocation'),
                       onPressed: _locating ? null : _locate,
                       icon: _locating
@@ -775,10 +757,10 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.my_location),
+                          : const Icon(Icons.near_me_rounded),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               if (_locationIssue != null) _locationIssueBanner(),
             ],
@@ -791,9 +773,11 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   Widget _locationIssueBanner() {
     final permanentlyBlocked =
         _locationIssue == _LocationIssue.permissionBlocked;
-    return Card(
-      margin: const EdgeInsets.only(top: 8),
-      child: Padding(
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: GlassSurface(
+        radius: 18,
+        tint: Theme.of(context).colorScheme.errorContainer.withAlpha(225),
         padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
         child: Row(
           children: [
@@ -852,12 +836,14 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   Widget _drawerHeader() {
     final title =
         _type == 'DOCTORS' ? Strings.t('nearby') : Strings.t('nearbyPlaces');
+    final titleIcon =
+        _type == 'DOCTORS' ? Icons.medical_services_rounded : _placeIcon(_type);
     return Column(
       children: [
-        const SizedBox(height: 10),
+        const SizedBox(height: 11),
         Container(
-          width: 38,
-          height: 4,
+          width: 40,
+          height: 5,
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.outlineVariant,
             borderRadius: BorderRadius.circular(99),
@@ -865,13 +851,13 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
         ),
         if (!widget.isSignedIn)
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 12, 14, 0),
+            padding: const EdgeInsets.fromLTRB(20, 12, 16, 0),
             child: Row(
               children: [
-                Icon(
-                  Icons.explore_outlined,
-                  size: 19,
-                  color: Theme.of(context).colorScheme.primary,
+                const Icon(
+                  Icons.public_rounded,
+                  size: 20,
+                  color: AppTheme.teal,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -888,9 +874,19 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 14, 10),
+          padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
           child: Row(
             children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppTheme.citron.withAlpha(125),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(titleIcon, color: AppTheme.pine, size: 20),
+              ),
+              const SizedBox(width: 11),
               Expanded(
                 child: Text(
                   title,
@@ -900,11 +896,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                       ),
                 ),
               ),
-              TextButton.icon(
-                onPressed: _openFilters,
-                icon: const Icon(Icons.tune, size: 19),
-                label: Text(Strings.t('filters')),
-              ),
+              _filterButton(),
             ],
           ),
         ),
@@ -913,7 +905,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   }
 
   Widget _categoryFilters() => SizedBox(
-        height: 48,
+        height: 52,
         child: ListView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -922,6 +914,13 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
+                  avatar: Icon(
+                    type == 'DOCTORS'
+                        ? Icons.medical_services_rounded
+                        : _placeIcon(type),
+                    size: 17,
+                    color: _type == type ? AppTheme.pine : AppTheme.slate,
+                  ),
                   label: Text(Strings.t(_typeLabels[type]!)),
                   selected: _type == type,
                   onSelected: (_) => _selectType(type),
@@ -931,6 +930,59 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
           ],
         ),
       );
+
+  Widget _filterButton() {
+    final activeFilters =
+        (_radiusKm == 5 ? 0 : 1) + (_specialization == null ? 0 : 1);
+    return Tooltip(
+      message: Strings.t('filters'),
+      child: Material(
+        color: AppTheme.mineral,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: _openFilters,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.tune_rounded, size: 19, color: AppTheme.pine),
+                const SizedBox(width: 7),
+                Text(
+                  Strings.t('filters'),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: AppTheme.pine,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                if (activeFilters > 0) ...[
+                  const SizedBox(width: 7),
+                  Container(
+                    width: 19,
+                    height: 19,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: AppTheme.pine,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '$activeFilters',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _specializationFilters() => SizedBox(
         height: 48,
@@ -968,17 +1020,8 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-      child: Card(
-        child: ListTile(
-          leading:
-              const CircleAvatar(child: Icon(Icons.local_hospital_outlined)),
-          title: Text(item.title),
-          subtitle: Text(item.subtitle),
-          trailing: Text(
-            '${item.distanceKm.toStringAsFixed(1)} ${Strings.t('km')}',
-          ),
-        ),
-      ),
+      child: _placeCard(item,
+          onTap: () => _moveCamera(LatLng(item.lat, item.lon))),
     );
   }
 
@@ -1055,21 +1098,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                 }
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Card(
-                    child: ListTile(
-                      onTap: () => _selectItem(item),
-                      leading: CircleAvatar(
-                        backgroundColor:
-                            Theme.of(context).colorScheme.primaryContainer,
-                        child: Icon(_placeIcon(_type)),
-                      ),
-                      title: Text(item.title),
-                      subtitle: Text(item.subtitle),
-                      trailing: Text(
-                        '${item.distanceKm.toStringAsFixed(1)} ${Strings.t('km')}',
-                      ),
-                    ),
-                  ),
+                  child: _placeCard(item, onTap: () => _selectItem(item)),
                 );
               },
               childCount: items.length + 1,
@@ -1081,36 +1110,135 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   IconData _placeIcon(String type) {
     switch (type) {
       case 'PHARMACY':
-        return Icons.local_pharmacy_outlined;
+        return Icons.local_pharmacy_rounded;
       case 'LABORATORY':
-        return Icons.science_outlined;
+        return Icons.biotech_rounded;
       case 'HOSPITAL':
-        return Icons.local_hospital_outlined;
+        return Icons.local_hospital_rounded;
+      case 'CLINIC':
+        return Icons.health_and_safety_rounded;
       default:
-        return Icons.medical_services_outlined;
+        return Icons.medical_services_rounded;
     }
   }
 
-  Widget _mapMarker(_MapItem item) {
+  Widget _placeCard(_MapItem item, {required VoidCallback onTap}) {
     final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppTheme.citron.withAlpha(115),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(
+                  _placeIcon(_type),
+                  color: AppTheme.pine,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    if (item.subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        item.subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${item.distanceKm.toStringAsFixed(1)} ${Strings.t('km')}',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: AppTheme.teal,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _currentLocationMarker() => Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppTheme.teal.withAlpha(36),
+          border: Border.all(color: Colors.white, width: 2),
+        ),
+        alignment: Alignment.center,
+        child: Container(
+          width: 13,
+          height: 13,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppTheme.teal,
+            border: Border.all(color: Colors.white, width: 2),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.pine.withAlpha(70),
+                blurRadius: 8,
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _mapMarker(_MapItem item) {
     final selected = identical(_selectedItem, item);
-    final color = selected ? scheme.primary : scheme.surface;
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: Border.all(color: scheme.primary, width: 2),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withAlpha(55), blurRadius: 8),
-        ],
-      ),
-      child: Icon(
-        item.doctor == null ? _placeIcon(_type) : Icons.medical_services,
-        color: selected ? scheme.onPrimary : scheme.primary,
-        size: 21,
-      ),
+    final markerColor = selected ? AppTheme.pine : AppTheme.teal;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Icon(
+          Icons.location_on_rounded,
+          size: 43,
+          color: markerColor,
+          shadows: [
+            Shadow(
+              color: AppTheme.pine.withAlpha(65),
+              blurRadius: 7,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        Positioned(
+          top: 5,
+          child: Icon(
+            item.doctor == null ? _placeIcon(_type) : Icons.person_rounded,
+            color: selected ? AppTheme.citron : Colors.white,
+            size: 17,
+          ),
+        ),
+      ],
     );
   }
 }

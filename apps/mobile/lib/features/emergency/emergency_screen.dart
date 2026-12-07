@@ -68,7 +68,12 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       appBar: AppBar(title: Text(Strings.t('emergency'))),
       body: AsyncView<Map<String, dynamic>>(
         future: _future,
-        onRetry: () => setState(() => _future = _load()),
+        onRetry: () {
+          if (!mounted) return;
+          setState(() {
+            _future = _load();
+          });
+        },
         builder: (context, id) {
           if (!_filled) {
             for (final e in _fields.entries) {

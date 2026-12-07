@@ -46,7 +46,10 @@ class GlassSurface extends StatelessWidget {
               borderRadius: BorderRadius.circular(radius),
               border: Border.all(color: borderColor),
             ),
-            child: child,
+            child: Material(
+              color: Colors.transparent,
+              child: child,
+            ),
           ),
         ),
       ),

@@ -4,6 +4,7 @@ import '../../localization/strings.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/glass_surface.dart';
 import '../../widgets/line_chart.dart';
+import 'activity_tracker_panel.dart';
 
 const _vitalTypes = [
   'HEIGHT',
@@ -11,10 +12,18 @@ const _vitalTypes = [
   'HEAD_CIRCUMFERENCE',
   'BLOOD_PRESSURE',
   'HEART_RATE',
+  'STEP_COUNT',
   'TEMPERATURE',
   'GLUCOSE',
   'OXYGEN_SATURATION'
 ];
+
+class _WearableSeriesResult {
+  const _WearableSeriesResult({required this.readings, this.error});
+
+  final List<Map<String, dynamic>> readings;
+  final String? error;
+}
 
 /// Health tab: Health Journey, growth charts, measurements and vaccination passport per family member.
 class HealthScreen extends StatefulWidget {
@@ -35,8 +44,13 @@ class _HealthScreenState extends State<HealthScreen> {
       return {
         'members': members,
         'growth': {'series': <String, dynamic>{}},
+        'selfGrowth': null,
         'vaccines': <dynamic>[],
         'journey': <dynamic>[],
+        'wearableHeartRate': <dynamic>[],
+        'wearableSteps': <dynamic>[],
+        'wearableHeartRateError': null,
+        'wearableStepsError': null,
       };
     }
     if (_memberId == null ||
@@ -45,17 +59,66 @@ class _HealthScreenState extends State<HealthScreen> {
     }
     final memberId = _memberId!;
     final growth = await _api.get('/family/$memberId/growth');
+    Map<String, dynamic>? selfMember;
+    for (final member in members) {
+      if (member['relation'] == 'SELF') {
+        selfMember = Map<String, dynamic>.from(member as Map);
+        break;
+      }
+    }
+    final selfGrowth = selfMember == null
+        ? null
+        : selfMember['id'] == memberId
+            ? growth
+            : await _api.get('/family/${selfMember['id']}/growth');
+    final wearableSeries = await Future.wait([
+      _loadWearableSeries(memberId, 'HEART_RATE'),
+      _loadWearableSeries(memberId, 'STEP_COUNT'),
+    ]);
     final vaccines = await _api.get('/family/$memberId/vaccinations');
     final journey = await _api.get('/journey');
     return {
       'members': members,
       'growth': growth,
+      'selfGrowth': selfGrowth,
       'vaccines': vaccines,
-      'journey': journey
+      'journey': journey,
+      'wearableHeartRate': wearableSeries[0].readings,
+      'wearableSteps': wearableSeries[1].readings,
+      'wearableHeartRateError': wearableSeries[0].error,
+      'wearableStepsError': wearableSeries[1].error,
     };
   }
 
-  void _reload() => setState(() => _future = _load());
+  Future<_WearableSeriesResult> _loadWearableSeries(
+      String memberId, String type) async {
+    try {
+      final readings = await _api.get(
+        '/family/$memberId/measurements',
+        query: {'type': type},
+      );
+      return _WearableSeriesResult(readings: _simulatorReadings(readings));
+    } on ApiException catch (error) {
+      return _WearableSeriesResult(
+        readings: const [],
+        error: error.message,
+      );
+    }
+  }
+
+  List<Map<String, dynamic>> _simulatorReadings(dynamic readings) =>
+      (readings as List)
+          .whereType<Map>()
+          .where((point) => point['source'] == 'WOKWI_SIMULATION')
+          .map((point) => Map<String, dynamic>.from(point))
+          .toList();
+
+  void _reload() {
+    if (!mounted) return;
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _addMeasurement({String initialType = 'WEIGHT'}) async {
     final memberId = _memberId;
@@ -188,6 +251,15 @@ class _HealthScreenState extends State<HealthScreen> {
           .map((p) => (p['value'] as num).toDouble())
           .toList();
 
+  double? _latestMetric(Map? growth, String type) {
+    if (growth == null) return null;
+    final series = growth['series'] as Map?;
+    final points = series?[type] as List?;
+    if (points == null || points.isEmpty) return null;
+    final value = points.last['value'];
+    return value is num ? value.toDouble() : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -202,6 +274,7 @@ class _HealthScreenState extends State<HealthScreen> {
             return Center(child: Text(Strings.t('noData')));
           }
           final growth = data['growth'] as Map;
+          final selfGrowth = data['selfGrowth'] as Map?;
           return ListView(padding: const EdgeInsets.all(16), children: [
             GlassSurface(
               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -217,6 +290,19 @@ class _HealthScreenState extends State<HealthScreen> {
                   _reload();
                 },
               ),
+            ),
+            const SizedBox(height: 12),
+            ActivityTrackerPanel(
+              heightCm: _latestMetric(selfGrowth, 'HEIGHT'),
+              weightKg: _latestMetric(selfGrowth, 'WEIGHT'),
+            ),
+            const SizedBox(height: 12),
+            _WearableReadings(
+              heartRate: data['wearableHeartRate'] as List,
+              steps: data['wearableSteps'] as List,
+              heartRateError: data['wearableHeartRateError'] as String?,
+              stepsError: data['wearableStepsError'] as String?,
+              onRefresh: _reload,
             ),
             const SizedBox(height: 12),
             GlassSurface(
@@ -308,6 +394,113 @@ class _HealthScreenState extends State<HealthScreen> {
           ]);
         },
       ),
+    );
+  }
+}
+
+class _WearableReadings extends StatelessWidget {
+  const _WearableReadings({
+    required this.heartRate,
+    required this.steps,
+    required this.heartRateError,
+    required this.stepsError,
+    required this.onRefresh,
+  });
+
+  final List heartRate;
+  final List steps;
+  final String? heartRateError;
+  final String? stepsError;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
+    final latestHeartRate = heartRate.isEmpty ? null : heartRate.last as Map;
+    final latestSteps = steps.isEmpty ? null : steps.last as Map;
+    final errors = {heartRateError, stepsError}
+        .whereType<String>()
+        .where((error) => error.isNotEmpty);
+
+    return GlassSurface(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(Strings.t('wearableReadings'),
+                    style: text.titleMedium),
+              ),
+              IconButton(
+                tooltip: Strings.t('activityRefresh'),
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            Strings.t('wearableReadingsHint'),
+            style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+          ),
+          if (errors.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final error in errors)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  error,
+                  style: text.bodySmall?.copyWith(color: colors.error),
+                ),
+              ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _WearableMetric(
+                  label: Strings.t('latestPulse'),
+                  value: latestHeartRate == null
+                      ? Strings.t('wearableNoData')
+                      : '${(latestHeartRate['value'] as num).round()} ${Strings.t('bpm')}',
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _WearableMetric(
+                  label: Strings.t('wearableSteps'),
+                  value: latestSteps == null
+                      ? Strings.t('wearableNoData')
+                      : '${(latestSteps['value'] as num).round()} ${Strings.t('stepsUnit')}',
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WearableMetric extends StatelessWidget {
+  const _WearableMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: text.bodySmall),
+        const SizedBox(height: 4),
+        Text(value, style: text.titleSmall),
+      ],
     );
   }
 }

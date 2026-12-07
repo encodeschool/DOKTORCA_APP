@@ -14,7 +14,12 @@ class _FamilyScreenState extends State<FamilyScreen> {
   final _api = ApiClient.instance;
   late Future<List<dynamic>> _future = _load();
   Future<List<dynamic>> _load() async => await _api.get('/family') as List;
-  void _reload() => setState(() => _future = _load());
+  void _reload() {
+    if (!mounted) return;
+    setState(() {
+      _future = _load();
+    });
+  }
 
   Future<void> _add() async {
     final name = TextEditingController();

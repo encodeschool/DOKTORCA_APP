@@ -32,6 +32,10 @@ public class HealthService {
     @Transactional
     public Measurement addMeasurement(String email, UUID memberId, MeasurementRequest req) {
         family.requireOwned(email, memberId);
+        if (req.type() != MeasurementType.STEP_COUNT && req.value() <= 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR",
+                    "Measurement value must be positive");
+        }
         if (req.type() == MeasurementType.BLOOD_PRESSURE && req.value2() == null) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Blood pressure needs both values");
         }
@@ -41,6 +45,9 @@ public class HealthService {
         m.setValue(req.value());
         m.setValue2(req.value2());
         m.setMeasuredAt(req.measuredAt() == null ? Instant.now() : req.measuredAt());
+        if ("WOKWI_SIMULATION".equals(req.source())) {
+            m.setSource(req.source());
+        }
         return measurements.save(m);
     }
 
@@ -83,7 +90,9 @@ public class HealthService {
     }
 
     private List<Point> toPoints(List<Measurement> list) {
-        return list.stream().map(m -> new Point(m.getMeasuredAt(), m.getValue(), m.getValue2())).toList();
+        return list.stream()
+                .map(m -> new Point(m.getMeasuredAt(), m.getValue(), m.getValue2(), m.getSource()))
+                .toList();
     }
 
     /** BMI = kg / m^2, using the most recent height (cm) and weight (kg). */

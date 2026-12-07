@@ -61,6 +61,13 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
     return doctor;
   }
 
+  void _reloadDoctor() {
+    if (!mounted) return;
+    setState(() {
+      _doctor = _loadDoctor();
+    });
+  }
+
   void _loadSlots() {
     final date = _day.toIso8601String().substring(0, 10);
     _slots = _api.get('/doctors/${widget.doctorId}/slots',
@@ -146,7 +153,7 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
       ),
       body: AsyncView<Map<String, dynamic>>(
         future: _doctor,
-        onRetry: () => setState(() => _doctor = _loadDoctor()),
+        onRetry: _reloadDoctor,
         builder: (context, d) => ListView(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
           children: [

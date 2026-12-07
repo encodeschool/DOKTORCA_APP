@@ -2,10 +2,10 @@ package uz.encode.doktorca
 
 import android.telephony.SmsManager
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     private val smsChannel = "uz.encode.doktorca/sms"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {

@@ -142,16 +142,21 @@ ssh-keygen -t ed25519 -C "github-actions-vds" -f doktorcha-vds-actions -N ""
 ssh-copy-id -i doktorcha-vds-actions.pub encode@<VDS_IP>
 ```
 
-In the GitHub repository, add these **Actions repository secrets**:
+In the GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret** and add these three secrets:
 
 | Secret | Value |
 |---|---|
-| `VDS_HOST` | VDS IP address or SSH hostname |
+| `VDS_HOST` | VDS IP address or SSH hostname only (no `https://` and no username) |
 | `VDS_USER` | `encode` |
 | `VDS_SSH_PRIVATE_KEY` | Private half of the Actions-to-VDS SSH key |
-| `VDS_SSH_KNOWN_HOSTS` | Verified `known_hosts` line for the VDS |
 
-Obtain the host key line with `ssh-keyscan -H <VDS_IP>` and independently verify the fingerprint before saving it. The VDS user needs access to `/home/encode/doktorcha` and Docker (membership in the `docker` group). To grant only the Nginx operations used by the workflow without password prompts, install this sudoers rule with `sudo visudo -f /etc/sudoers.d/doktorcha-deploy`:
+The workflow runs `ssh-keyscan` for `VDS_HOST` and requires strict host-key checking during that deployment, so there is no separate known-hosts secret to create. This accepts the key returned during the workflow run but does not authenticate it against a key you verified independently; a pinned `known_hosts` entry is safer against a network-level man-in-the-middle attack.
+
+For `VDS_SSH_PRIVATE_KEY`, paste the contents of the private key file created above; never share or commit it. The public key must be in `/home/encode/.ssh/authorized_keys` on the VDS.
+
+The workflow checks required secrets and scans the SSH host key before connecting. If Actions reports `ssh: usage:`, verify `VDS_HOST` and `VDS_USER` are both set and that `VDS_HOST` contains only the IP/hostname.
+
+The VDS user needs access to `/home/encode/doktorcha` and Docker (membership in the `docker` group). To grant only the Nginx operations used by the workflow without password prompts, install this sudoers rule with `sudo visudo -f /etc/sudoers.d/doktorcha-deploy`:
 
 ```sudoers
 encode ALL=(root) NOPASSWD: /usr/bin/cp /home/encode/doktorcha/deploy/nginx/doktorcha.conf /etc/nginx/sites-available/doktorcha, /usr/sbin/nginx -t, /usr/bin/systemctl reload nginx

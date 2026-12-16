@@ -51,12 +51,29 @@ jobs:
       - name: Configure SSH
         env:
           SSH_PRIVATE_KEY: ${{ secrets.VDS_SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.VDS_SSH_KNOWN_HOSTS }}
         run: |
+          set -eu
+          : "${SSH_PRIVATE_KEY:?Add the VDS_SSH_PRIVATE_KEY repository secret}"
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Scan VDS host key
+        env:
+          VDS_HOST: ${{ secrets.VDS_HOST }}
+        run: |
+          set -eu
+          : "${VDS_HOST:?Add the VDS_HOST repository secret (hostname or IP, without a scheme)}"
+          if ! ssh-keyscan -H -T 10 "$VDS_HOST" > ~/.ssh/known_hosts 2> ~/.ssh/keyscan.log; then
+            cat ~/.ssh/keyscan.log >&2
+            echo "::error::Could not scan the VDS SSH host key."
+            exit 1
+          fi
+          if [ ! -s ~/.ssh/known_hosts ]; then
+            cat ~/.ssh/keyscan.log >&2
+            echo "::error::No SSH host key was returned for VDS_HOST."
+            exit 1
+          fi
           chmod 600 ~/.ssh/known_hosts
 
       - name: Pull and deploy on VDS
@@ -64,7 +81,10 @@ jobs:
           VDS_HOST: ${{ secrets.VDS_HOST }}
           VDS_USER: ${{ secrets.VDS_USER }}
         run: |
-          ssh "$VDS_USER@$VDS_HOST" '
+          set -eu
+          : "${VDS_HOST:?Add the VDS_HOST repository secret (hostname or IP, without a scheme)}"
+          : "${VDS_USER:?Add the VDS_USER repository secret (for example: encode)}"
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$VDS_USER@$VDS_HOST" '
             set -eu
             cd /home/encode/doktorcha
             git pull --ff-only origin main

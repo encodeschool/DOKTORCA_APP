@@ -70,7 +70,7 @@ Production addresses:
    sudo systemctl enable --now docker nginx
    ```
 
-3. Ensure the `encode` account exists (create it with `sudo adduser --disabled-password --gecos "" encode` if needed), create the deployment folder, and check out the `main` branch at the requested path. For a private GitHub repository, configure a read-only GitHub deploy key for this checkout. Run the Git commands as `encode` (for example, switch with `sudo -iu encode`).
+3. Ensure the `encode` account exists (create it with `sudo adduser --disabled-password --gecos "" encode` if needed), create the deployment folder, and check out the `main` branch at the requested path. This one-time checkout is required: the deploy workflow runs `git pull` and Docker Compose from `/home/encode/doktorcha`, so do not remove its `cd` step. For a private GitHub repository, configure a read-only GitHub deploy key for this checkout. Run the Git commands as `encode` (for example, switch with `sudo -iu encode`).
 
    ```bash
    sudo install -d -o encode -g encode /home/encode/doktorcha

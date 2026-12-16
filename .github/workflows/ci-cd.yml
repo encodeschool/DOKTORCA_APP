@@ -86,6 +86,10 @@ jobs:
           : "${VDS_USER:?Add the VDS_USER repository secret (for example: encode)}"
           ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$VDS_USER@$VDS_HOST" '
             set -eu
+            if [ ! -d /home/encode/doktorcha/.git ]; then
+              echo "::error::Deployment checkout missing at /home/encode/doktorcha. Clone the repository there as encode before deploying."
+              exit 1
+            fi
             cd /home/encode/doktorcha
             git pull --ff-only origin main
             sudo -n /usr/bin/cp /home/encode/doktorcha/deploy/nginx/doktorcha.conf /etc/nginx/sites-available/doktorcha

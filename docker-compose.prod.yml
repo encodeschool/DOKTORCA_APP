@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: salomat
+      POSTGRES_USER: "${DATABASE_USERNAME:-salomat}"
+      POSTGRES_PASSWORD: "${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d salomat"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./apps/backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DATABASE_URL: jdbc:postgresql://postgres:5432/salomat
+      DATABASE_USERNAME: "${DATABASE_USERNAME:-salomat}"
+      DATABASE_PASSWORD: "${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env}"
+      STORAGE_DIR: /data/files
+      STORAGE_ENCRYPTION_KEY: "${STORAGE_ENCRYPTION_KEY:?Set STORAGE_ENCRYPTION_KEY in .env}"
+      MAP_PROVIDER: "${MAP_PROVIDER:-osm}"
+      MAP_USER_AGENT: "${MAP_USER_AGENT:?Set MAP_USER_AGENT with a contact address in .env}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-https://doktorcha.encode.uz,https://admin-doktorcha.encode.uz}"
+      ADMIN_BASE_URL: "${ADMIN_BASE_URL:-https://admin-doktorcha.encode.uz}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USERNAME: "${SMTP_USERNAME:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      SMTP_AUTH: "${SMTP_AUTH:-true}"
+      SMTP_STARTTLS: "${SMTP_STARTTLS:-true}"
+      SMS_GATEWAY_TOKEN: "${SMS_GATEWAY_TOKEN:-}"
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - files:/data/files
+
+  admin:
+    build:
+      context: ./apps/admin
+      args:
+        VITE_API_URL: https://api-doktorcha.encode.uz/api/v1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:13000:80"
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        VITE_API_URL: https://api-doktorcha.encode.uz/api/v1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:13001:80"
+
+volumes:
+  pgdata:
+  files:

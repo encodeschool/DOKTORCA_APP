@@ -1,4 +1,5 @@
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080/api/v1";
+const API_URL = import.meta.env.VITE_API_URL ??
+  (import.meta.env.DEV ? "http://localhost:8080/api/v1" : "https://api-doktorcha.encode.uz/api/v1");
 
 export interface ApiError { code: string; message: string; details: string[] }
 export interface Tokens { accessToken: string; refreshToken: string; role: string }

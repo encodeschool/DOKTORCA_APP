@@ -3,3 +3,8 @@ logging:
     root: INFO
 server:
   forward-headers-strategy: framework
+app:
+  cors:
+    allowed-origins: ${CORS_ORIGINS:https://doktorcha.encode.uz,https://admin-doktorcha.encode.uz}
+  admin:
+    base-url: ${ADMIN_BASE_URL:https://admin-doktorcha.encode.uz}

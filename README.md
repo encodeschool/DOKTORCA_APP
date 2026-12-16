@@ -41,6 +41,150 @@ Edit `.env` before the first start:
 | Admin panel (doctors, admins) | http://localhost:3000 |
 | Patient website | http://localhost:3001 |
 
+## Deploy to the Doktorcha VDS
+
+Production addresses:
+
+| Service | Canonical address | `www` address |
+|---|---|---|
+| Patient website | https://doktorcha.encode.uz | https://www.doktorcha.encode.uz (redirects) |
+| Admin panel | https://admin-doktorcha.encode.uz | https://www.admin-doktorcha.encode.uz (redirects) |
+| API | https://api-doktorcha.encode.uz | https://www.api-doktorcha.encode.uz (redirects) |
+
+`docker-compose.prod.yml` runs the API, admin, website, and PostGIS database. Only the host Nginx reverse proxy is public; app ports bind to loopback (`18080`, `13000`, `13001`) so they do not conflict with the development ports. PostgreSQL is not exposed outside Docker. Persistent database and encrypted uploads are Docker volumes; back up both and keep `STORAGE_ENCRYPTION_KEY` safe.
+
+### First-time VDS setup (Ubuntu)
+
+1. Point all six DNS A records (`doktorcha`, `www.doktorcha`, `admin-doktorcha`, `www.admin-doktorcha`, `api-doktorcha`, `www.api-doktorcha` under `encode.uz`) to the VDS IPv4 address. If you use IPv6, make sure the AAAA records also point to this server. Allow inbound TCP ports 22, 80, and 443 in the VDS/provider firewall.
+2. Install Docker Engine with the Compose plugin, Nginx, and Certbot. For Ubuntu, the official Docker apt repository is recommended:
+
+   ```bash
+   sudo apt update
+   sudo apt install -y ca-certificates curl gnupg nginx certbot
+   sudo install -m 0755 -d /etc/apt/keyrings
+   curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+   sudo chmod a+r /etc/apt/keyrings/docker.gpg
+   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+   sudo apt update
+   sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+   sudo systemctl enable --now docker nginx
+   ```
+
+3. Ensure the `encode` account exists (create it with `sudo adduser --disabled-password --gecos "" encode` if needed), create the deployment folder, and check out the `main` branch at the requested path. For a private GitHub repository, configure a read-only GitHub deploy key for this checkout. Run the Git commands as `encode` (for example, switch with `sudo -iu encode`).
+
+   ```bash
+   sudo install -d -o encode -g encode /home/encode/doktorcha
+   sudo usermod -aG docker encode
+   # Log out and back in as encode so the docker group membership takes effect.
+   git clone --branch main git@github.com:encodeschool/DOKTORCA_APP.git /home/encode/doktorcha
+   cd /home/encode/doktorcha
+   ```
+
+4. Create production secrets and environment file. Do not commit `.env` or send these values in chat.
+
+   ```bash
+   cp deploy/.env.prod.example .env
+   chmod 600 .env
+   openssl rand -hex 32       # use as JWT_SECRET
+   openssl rand -base64 32    # use as STORAGE_ENCRYPTION_KEY
+   nano .env                  # set unique DB password, both generated values, and your contact in MAP_USER_AGENT
+   ```
+
+   Keep the storage encryption key backed up separately; losing it makes encrypted uploads unreadable. Keep the same key across deployments. Leave SMTP and SMS gateway values blank if those services are not configured.
+
+5. Set up an HTTP-only Nginx site so Certbot can answer its webroot challenge:
+
+   ```bash
+   sudo install -d -m 755 /var/www/certbot
+   sudo cp deploy/nginx/doktorcha.bootstrap.conf /etc/nginx/sites-available/doktorcha
+   sudo ln -s /etc/nginx/sites-available/doktorcha /etc/nginx/sites-enabled/doktorcha
+   sudo nginx -t
+   sudo systemctl reload nginx
+   ```
+
+   If the default Nginx site is enabled and conflicts with these hostnames, disable that site before reloading.
+
+6. Issue one Let's Encrypt certificate containing all six hostnames. Replace the email with an address you monitor; all DNS records must resolve to this VDS and port 80 must be reachable.
+
+   ```bash
+   sudo certbot certonly --webroot \
+     --webroot-path /var/www/certbot \
+     --cert-name doktorcha.encode.uz \
+     --email admin@encode.uz --agree-tos --no-eff-email --non-interactive \
+     -d doktorcha.encode.uz \
+     -d www.doktorcha.encode.uz \
+     -d admin-doktorcha.encode.uz \
+     -d www.admin-doktorcha.encode.uz \
+     -d api-doktorcha.encode.uz \
+     -d www.api-doktorcha.encode.uz
+   ```
+
+7. Enable the HTTPS reverse proxy and start the production stack:
+
+   ```bash
+   sudo cp deploy/nginx/doktorcha.conf /etc/nginx/sites-available/doktorcha
+   sudo nginx -t
+   sudo systemctl reload nginx
+   docker compose -f docker-compose.prod.yml up -d --build
+   docker compose -f docker-compose.prod.yml ps
+   ```
+
+   Verify `https://doktorcha.encode.uz`, `https://admin-doktorcha.encode.uz`, `https://api-doktorcha.encode.uz/actuator/health`, and that each `www` hostname redirects to its canonical address.
+
+### Automatic deployment with GitHub Actions
+
+`.github/workflows/ci-cd.yml` runs backend tests plus admin/website type checks and production builds for pull requests and pushes to `main`. A successful push to `main` then SSHes to the VDS, fast-forwards `/home/encode/doktorcha`, reloads Nginx config from the repository, and rebuilds/restarts the production Compose stack.
+
+For SSH access from Actions, generate a separate key pair on a trusted workstation (no passphrase, because Actions uses it non-interactively), add its public key to `/home/encode/.ssh/authorized_keys` on the VDS, and save its private key in GitHub:
+
+```bash
+ssh-keygen -t ed25519 -C "github-actions-vds" -f doktorcha-vds-actions -N ""
+ssh-copy-id -i doktorcha-vds-actions.pub encode@<VDS_IP>
+```
+
+In the GitHub repository, add these **Actions repository secrets**:
+
+| Secret | Value |
+|---|---|
+| `VDS_HOST` | VDS IP address or SSH hostname |
+| `VDS_USER` | `encode` |
+| `VDS_SSH_PRIVATE_KEY` | Private half of the Actions-to-VDS SSH key |
+| `VDS_SSH_KNOWN_HOSTS` | Verified `known_hosts` line for the VDS |
+
+Obtain the host key line with `ssh-keyscan -H <VDS_IP>` and independently verify the fingerprint before saving it. The VDS user needs access to `/home/encode/doktorcha` and Docker (membership in the `docker` group). To grant only the Nginx operations used by the workflow without password prompts, install this sudoers rule with `sudo visudo -f /etc/sudoers.d/doktorcha-deploy`:
+
+```sudoers
+encode ALL=(root) NOPASSWD: /usr/bin/cp /home/encode/doktorcha/deploy/nginx/doktorcha.conf /etc/nginx/sites-available/doktorcha, /usr/sbin/nginx -t, /usr/bin/systemctl reload nginx
+```
+
+For a private repository, separately configure the VDS checkout's GitHub deploy key as read-only; the Actions SSH key only grants access to the VDS.
+
+### Certificate renewal
+
+Certbot's systemd timer renews the webroot-issued certificate without stopping Nginx. Install a deploy hook so Nginx reloads the renewed certificate:
+
+```bash
+sudo install -d -m 755 /etc/letsencrypt/renewal-hooks/deploy
+sudo tee /etc/letsencrypt/renewal-hooks/deploy/reload-nginx <<'EOF'
+#!/bin/sh
+systemctl reload nginx
+EOF
+sudo chmod 755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+sudo systemctl enable --now certbot.timer
+sudo certbot renew --dry-run
+```
+
+### VDS operations
+
+```bash
+cd /home/encode/doktorcha
+docker compose -f docker-compose.prod.yml logs -f --tail=100 backend
+docker compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Do not use `docker compose down -v` on production; it deletes the database and uploaded files. For manual updates, fast-forward the `main` checkout before rebuilding. Vite embeds the production API URL in the frontend at image-build time; changing it requires rebuilding the admin and website images.
+
 Demo accounts (created only while `SPRING_PROFILES_ACTIVE=dev`; password `Passw0rd!dev` or your `DEV_SEED_PASSWORD`):
 `demo@salomat.dev` (patient) · `doctor1@salomat.dev` … `doctor5@salomat.dev` · `admin@salomat.dev`.
 **Use `SPRING_PROFILES_ACTIVE=prod` on a real server.**
@@ -52,6 +196,7 @@ Check that everything works: `./scripts/smoke_test.sh` (15 checks against the ru
 ./scripts/setup_mobile.sh          # Windows: .\scripts\setup_mobile.ps1
 cd apps/mobile
 flutter run --dart-define=API_URL=http://10.0.2.2:8080/api/v1     # Android emulator
+# Production builds default to https://api-doktorcha.encode.uz/api/v1.
 ```
 The setup script creates the android/ios folders, adds permissions, removes the sample test, installs packages and applies the logo. On a real phone use your computer's LAN IP instead of `10.0.2.2`. The script enables cleartext HTTP for development only; use HTTPS in production.
 

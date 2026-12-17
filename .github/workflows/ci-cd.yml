@@ -1,9 +1,11 @@
+
 name: CI and deploy
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -11,11 +13,15 @@ permissions:
 
 jobs:
   backend:
+    name: Backend tests
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
@@ -27,11 +33,15 @@ jobs:
         run: mvn --batch-mode verify
 
   admin:
+    name: Admin build
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
@@ -50,11 +60,15 @@ jobs:
         run: npm run build
 
   web:
+    name: Website build
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
@@ -73,11 +87,22 @@ jobs:
         run: npm run build
 
   deploy:
+    name: Deploy to production
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: [backend, admin, web]
+    needs:
+      - backend
+      - admin
+      - web
+
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # -----------------------------------------
+      # SSH CONFIGURATION
+      # -----------------------------------------
 
       - name: Configure SSH
         env:
@@ -86,11 +111,15 @@ jobs:
           VDS_USER: ${{ secrets.VDS_USER }}
         run: |
           set -eu
-          : "${SSH_PRIVATE_KEY:?Add the VDS_SSH_PRIVATE_KEY repository secret}"
-          : "${VDS_HOST:?Add the VDS_HOST repository secret (hostname or IP, without a scheme)}"
-          : "${VDS_USER:?Add the VDS_USER repository secret (for example: encode)}"
+
+          : "${SSH_PRIVATE_KEY:?Missing VDS_SSH_PRIVATE_KEY}"
+          : "${VDS_HOST:?Missing VDS_HOST}"
+          : "${VDS_USER:?Missing VDS_USER}"
+
           install -m 700 -d ~/.ssh
+
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+
           chmod 600 ~/.ssh/id_ed25519
 
       - name: Scan VDS host key
@@ -98,31 +127,56 @@ jobs:
           VDS_HOST: ${{ secrets.VDS_HOST }}
         run: |
           set -eu
-          if ! ssh-keyscan -H -T 10 "$VDS_HOST" > ~/.ssh/known_hosts 2> ~/.ssh/keyscan.log; then
+
+          if ! ssh-keyscan -H -T 10 "$VDS_HOST" \
+            > ~/.ssh/known_hosts \
+            2> ~/.ssh/keyscan.log; then
+
             cat ~/.ssh/keyscan.log >&2
-            echo "::error::Could not scan the VDS SSH host key."
+
+            echo "::error::Could not scan VDS SSH host key."
             exit 1
           fi
+
           if [ ! -s ~/.ssh/known_hosts ]; then
             cat ~/.ssh/keyscan.log >&2
-            echo "::error::No SSH host key was returned for VDS_HOST."
+
+            echo "::error::No SSH host key returned."
             exit 1
           fi
+
           chmod 600 ~/.ssh/known_hosts
+
+      # -----------------------------------------
+      # PREPARE SERVER
+      # -----------------------------------------
 
       - name: Prepare deployment directory
         env:
           VDS_HOST: ${{ secrets.VDS_HOST }}
           VDS_USER: ${{ secrets.VDS_USER }}
         run: |
-          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            "$VDS_USER@$VDS_HOST" 'mkdir -p /home/encode/doktorcha'
+          set -eu
+
+          ssh \
+            -i ~/.ssh/id_ed25519 \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$VDS_USER@$VDS_HOST" \
+            'mkdir -p /home/encode/doktorcha'
+
+      # -----------------------------------------
+      # COPY PROJECT
+      # -----------------------------------------
 
       - name: Copy project to VDS
         env:
           VDS_HOST: ${{ secrets.VDS_HOST }}
           VDS_USER: ${{ secrets.VDS_USER }}
         run: |
+          set -eu
+
           rsync -az --delete \
             --exclude='/.env' \
             --filter='P /.env' \
@@ -140,68 +194,242 @@ jobs:
             -e "ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes" \
             ./ "$VDS_USER@$VDS_HOST:/home/encode/doktorcha/"
 
+      # -----------------------------------------
+      # DEPLOY PRODUCTION
+      # -----------------------------------------
+
       - name: Deploy production stack
         env:
           VDS_HOST: ${{ secrets.VDS_HOST }}
           VDS_USER: ${{ secrets.VDS_USER }}
         run: |
-          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            "$VDS_USER@$VDS_HOST" 'bash -se' <<'REMOTE'
           set -eu
-          cd /home/encode/doktorcha
+
+          ssh \
+            -i ~/.ssh/id_ed25519 \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            "$VDS_USER@$VDS_HOST" 'bash -se' <<'REMOTE'
+
+          set -eu
+
+          PROJECT_DIR="/home/encode/doktorcha"
+          CERT_DIR="/etc/letsencrypt/live/doktorcha.encode.uz"
+
+          cd "$PROJECT_DIR"
+
+          echo "======================================"
+          echo "Starting Doktorcha deployment"
+          echo "======================================"
+
+          # -----------------------------------
+          # 1. CHECK ENVIRONMENT
+          # -----------------------------------
 
           if [ ! -f .env ]; then
             cp deploy/.env.prod.example .env
             chmod 600 .env
-            echo "Created /home/encode/doktorcha/.env from the production template."
-            echo "Fill in its secrets, finish TLS setup, then rerun this workflow."
+
+            echo "::error::Production .env file was created from template."
+            echo "Configure its values before deployment."
             exit 1
           fi
+
           if grep -q "replace-with-" .env; then
-            echo "Replace all template values in /home/encode/doktorcha/.env before deploying." >&2
+            echo "::error::Replace all template values in .env."
             exit 1
           fi
-          mkdir -p .deploy-certs
-          chmod 755 .deploy-certs
+
+          echo "Production environment file found."
+
+          # -----------------------------------
+          # 2. CHECK CERTIFICATE
+          # -----------------------------------
+
+          CERT_FILE="$CERT_DIR/fullchain.pem"
+          KEY_FILE="$CERT_DIR/privkey.pem"
+
+          echo "Checking Let's Encrypt certificate..."
+          echo "Certificate directory: $CERT_DIR"
+
+          if ! sudo -n /usr/bin/openssl x509 \
+            -in "$CERT_FILE" \
+            -noout \
+            -checkend 0; then
+
+            echo "::error::Certificate missing, unreadable, or expired."
+            exit 1
+          fi
+
+          if ! sudo -n /usr/bin/test -s "$KEY_FILE"; then
+            echo "::error::Private key missing or unreadable."
+            exit 1
+          fi
+
+          # Verify all six hostnames are included in the certificate.
+
           for domain in \
             doktorcha.encode.uz \
             www.doktorcha.encode.uz \
             admin-doktorcha.encode.uz \
             www.admin-doktorcha.encode.uz \
             api-doktorcha.encode.uz \
-            www.api-doktorcha.encode.uz; do
-            certificate_dir=
-            for certificate in /etc/letsencrypt/live/*/fullchain.pem; do
-              [ -f "$certificate" ] || continue
-              candidate_dir=${certificate%/fullchain.pem}
-              [ -f "$candidate_dir/privkey.pem" ] || continue
-              openssl x509 -in "$certificate" -noout -checkend 0 >/dev/null 2>&1 || continue
-              if ! openssl x509 -in "$certificate" -noout -checkhost "$domain" >/dev/null 2>&1; then
-                continue
-              fi
-              certificate_dir=$candidate_dir
-              break
-            done
+            www.api-doktorcha.encode.uz
+          do
 
-            if [ -z "$certificate_dir" ]; then
-              echo "No unexpired Certbot certificate for $domain was found under /etc/letsencrypt/live." >&2
-              echo "Run 'sudo certbot certificates' and issue a certificate for this hostname, then rerun this workflow." >&2
+            echo "Validating: $domain"
+
+            if ! sudo -n /usr/bin/openssl x509 \
+              -in "$CERT_FILE" \
+              -noout \
+              -checkhost "$domain"; then
+
+              echo "::error::Certificate does not cover $domain."
               exit 1
             fi
-            ln -sfn "$certificate_dir/fullchain.pem" ".deploy-certs/$domain.fullchain.pem"
-            ln -sfn "$certificate_dir/privkey.pem" ".deploy-certs/$domain.privkey.pem"
+
           done
 
-          sudo -n /usr/bin/cp /home/encode/doktorcha/deploy/nginx/doktorcha.conf /etc/nginx/sites-available/default
+          echo "All six domains are covered by the certificate."
+
+          # -----------------------------------
+          # 3. PREPARE CERTIFICATE LINKS
+          # -----------------------------------
+
+          mkdir -p .deploy-certs
+          chmod 755 .deploy-certs
+
+          for domain in \
+            doktorcha.encode.uz \
+            www.doktorcha.encode.uz \
+            admin-doktorcha.encode.uz \
+            www.admin-doktorcha.encode.uz \
+            api-doktorcha.encode.uz \
+            www.api-doktorcha.encode.uz
+          do
+
+            ln -sfn \
+              "$CERT_FILE" \
+              ".deploy-certs/$domain.fullchain.pem"
+
+            ln -sfn \
+              "$KEY_FILE" \
+              ".deploy-certs/$domain.privkey.pem"
+
+          done
+
+          echo "Certificate links created."
+
+          # -----------------------------------
+          # 4. CONFIGURE NGINX
+          # -----------------------------------
+
+          echo "Installing Nginx configuration..."
+
+          sudo -n /usr/bin/cp \
+            "$PROJECT_DIR/deploy/nginx/doktorcha.conf" \
+            /etc/nginx/sites-available/default
+
+          echo "Testing Nginx configuration..."
+
           sudo -n /usr/sbin/nginx -t
+
+          echo "Reloading Nginx..."
+
           sudo -n /usr/bin/systemctl reload nginx
-          docker compose -f docker-compose.prod.yml config --quiet
-          docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
-          docker compose -f docker-compose.prod.yml ps
+
+          # -----------------------------------
+          # 5. VALIDATE DOCKER COMPOSE
+          # -----------------------------------
+
+          echo "Validating Docker Compose configuration..."
+
+          docker compose \
+            -f docker-compose.prod.yml \
+            config --quiet
+
+          # -----------------------------------
+          # 6. START PRODUCTION CONTAINERS
+          # -----------------------------------
+
+          echo "Building and starting production containers..."
+
+          docker compose \
+            -f docker-compose.prod.yml \
+            up -d \
+            --build \
+            --remove-orphans
+
+          # -----------------------------------
+          # 7. SHOW CONTAINER STATUS
+          # -----------------------------------
+
+          echo "Production container status:"
+
+          docker compose \
+            -f docker-compose.prod.yml \
+            ps
+
+          echo "======================================"
+          echo "Deployment completed successfully"
+          echo "======================================"
+
           REMOTE
+
+      # -----------------------------------------
+      # HEALTH CHECKS
+      # -----------------------------------------
 
       - name: Check deployed services
         run: |
-          curl --fail --silent --show-error --retry 18 --retry-delay 5 --retry-connrefused --max-time 30 https://api-doktorcha.encode.uz/actuator/health
-          curl --fail --silent --show-error --retry 18 --retry-delay 5 --retry-connrefused --max-time 30 https://doktorcha.encode.uz/
-          curl --fail --silent --show-error --retry 18 --retry-delay 5 --retry-connrefused --max-time 30 https://admin-doktorcha.encode.uz/
+          set -eu
+
+          echo "Checking backend API..."
+
+          curl \
+            --fail \
+            --silent \
+            --show-error \
+            --retry 18 \
+            --retry-delay 5 \
+            --retry-connrefused \
+            --max-time 30 \
+            https://api-doktorcha.encode.uz/actuator/health
+
+          echo ""
+          echo "Backend API is healthy."
+
+          echo "Checking website..."
+
+          curl \
+            --fail \
+            --silent \
+            --show-error \
+            --retry 18 \
+            --retry-delay 5 \
+            --retry-connrefused \
+            --max-time 30 \
+            https://doktorcha.encode.uz/
+
+          echo ""
+          echo "Website is responding."
+
+          echo "Checking admin panel..."
+
+          curl \
+            --fail \
+            --silent \
+            --show-error \
+            --retry 18 \
+            --retry-delay 5 \
+            --retry-connrefused \
+            --max-time 30 \
+            https://admin-doktorcha.encode.uz/
+
+          echo ""
+          echo "Admin panel is responding."
+
+          echo "======================================"
+          echo "ALL DEPLOYMENT CHECKS PASSED"
+          echo "======================================"

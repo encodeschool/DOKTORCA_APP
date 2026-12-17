@@ -95,8 +95,10 @@ Production addresses:
 
    ```bash
    sudo install -d -m 755 /var/www/certbot
-   sudo cp deploy/nginx/doktorcha.bootstrap.conf /etc/nginx/sites-available/doktorcha
-   sudo ln -s /etc/nginx/sites-available/doktorcha /etc/nginx/sites-enabled/doktorcha
+   sudo cp deploy/nginx/doktorcha.bootstrap.conf /etc/nginx/sites-available/default
+   if [ ! -e /etc/nginx/sites-enabled/default ]; then
+     sudo ln -s /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
+   fi
    sudo nginx -t
    sudo systemctl reload nginx
    ```
@@ -118,7 +120,9 @@ Production addresses:
      -d www.api-doktorcha.encode.uz
    ```
 
-7. Configure the restricted sudo permission described in the GitHub Actions section below. Then rerun the workflow; it finds an unexpired certificate for each hostname under `/etc/letsencrypt/live` (one SAN certificate or separate certificates both work, regardless of Certbot certificate name), creates stable symlinks in `/home/encode/doktorcha/.deploy-certs`, installs the HTTPS reverse proxy, validates Compose, builds and starts the production stack, and checks the public endpoints. Certificate renewals continue to work because the symlinks point to Certbot's `live` paths. You can also start it manually:
+7. Configure the restricted sudo permission described in the GitHub Actions section below. Then rerun the workflow; it finds an unexpired certificate for each hostname under `/etc/letsencrypt/live` (one SAN certificate or separate certificates both work, regardless of Certbot certificate name), creates stable symlinks in `/home/encode/doktorcha/.deploy-certs`, replaces `/etc/nginx/sites-available/default` with the HTTPS reverse proxy, validates Compose, builds and starts the production stack, and checks the public endpoints. Certificate renewals continue to work because the symlinks point to Certbot's `live` paths. You can also start it manually:
+
+   The workflow replaces the `default` site file. Move any unrelated Nginx sites out of that file before deploying.
 
    ```bash
    cd /home/encode/doktorcha
@@ -127,7 +131,7 @@ Production addresses:
      ln -sfn /etc/letsencrypt/live/doktorcha.encode.uz/fullchain.pem ".deploy-certs/$domain.fullchain.pem"
      ln -sfn /etc/letsencrypt/live/doktorcha.encode.uz/privkey.pem ".deploy-certs/$domain.privkey.pem"
    done
-   sudo cp deploy/nginx/doktorcha.conf /etc/nginx/sites-available/doktorcha
+   sudo cp deploy/nginx/doktorcha.conf /etc/nginx/sites-available/default
    sudo nginx -t
    sudo systemctl reload nginx
    docker compose -f docker-compose.prod.yml up -d --build
@@ -164,7 +168,7 @@ The workflow checks required secrets and scans the SSH host key before connectin
 The VDS user needs access to `/home/encode/doktorcha` and Docker (membership in the `docker` group). To grant only the Nginx operations used by the workflow without password prompts, install this sudoers rule with `sudo visudo -f /etc/sudoers.d/doktorcha-deploy`:
 
 ```sudoers
-encode ALL=(root) NOPASSWD: /usr/bin/cp /home/encode/doktorcha/deploy/nginx/doktorcha.conf /etc/nginx/sites-available/doktorcha, /usr/sbin/nginx -t, /usr/bin/systemctl reload nginx
+encode ALL=(root) NOPASSWD: /usr/bin/cp /home/encode/doktorcha/deploy/nginx/doktorcha.conf /etc/nginx/sites-available/default, /usr/sbin/nginx -t, /usr/bin/systemctl reload nginx
 ```
 
 ### Certificate renewal

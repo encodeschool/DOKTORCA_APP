@@ -3,6 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { useI18n } from "../i18n";
 import { api, ApiError, session, Tokens } from "../services/api";
 
+function formatPhoneInput(value: string): string {
+  const compact = value.replace(/[\s().-]/g, "");
+  if (compact.startsWith("+")) return compact;
+  if (compact.startsWith("00")) return `+${compact.slice(2)}`;
+  return compact;
+}
+
 /** Sign in or create an account. */
 export default function AuthPage() {
   const { t } = useI18n();
@@ -147,10 +154,10 @@ export default function AuthPage() {
             <>
               <label className="auth-field">
                 <span>{t("phoneNumber")}</span>
-                <input required type="tel" autoComplete="tel" maxLength={16}
-                  pattern="\\+[1-9][0-9]{7,14}" placeholder="+998901234567"
+                <input required type="tel" autoComplete="tel" maxLength={32}
+                  pattern="[+]?[1-9][0-9]{7,14}" placeholder="+998901234567"
                   value={phoneNumber} onChange={(e) => {
-                    setPhoneNumber(e.target.value);
+                    setPhoneNumber(formatPhoneInput(e.target.value));
                     resetVerification();
                   }} />
               </label>

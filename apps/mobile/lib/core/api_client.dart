@@ -4,6 +4,13 @@ import 'package:http_parser/http_parser.dart' as hp;
 import 'config.dart';
 import 'session.dart';
 
+String normalizePhoneNumber(String phoneNumber) {
+  final compact = phoneNumber.trim().replaceAll(RegExp(r'[\s().-]'), '');
+  if (compact.startsWith('+')) return compact;
+  if (compact.startsWith('00')) return '+${compact.substring(2)}';
+  return '+$compact';
+}
+
 class ApiException implements Exception {
   final String message;
   ApiException(this.message);
@@ -40,7 +47,7 @@ class ApiClient {
       '/auth/registration/request-code',
       body: {
         'email': email.trim(),
-        'phoneNumber': phoneNumber.trim(),
+        'phoneNumber': normalizePhoneNumber(phoneNumber),
         'purpose': purpose,
       },
       auth: false,
@@ -70,7 +77,7 @@ class ApiClient {
           'fullName': fullName,
           'email': email.trim(),
           'password': password,
-          'phoneNumber': phoneNumber.trim(),
+          'phoneNumber': normalizePhoneNumber(phoneNumber),
           'verificationToken': verificationToken,
         },
         auth: false);

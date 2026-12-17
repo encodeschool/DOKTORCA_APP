@@ -105,6 +105,13 @@ async function request<T>(path: string, init: RequestInit = {}, allowRefresh = t
 const get = <T,>(path: string) => request<T>(path);
 const post = <T,>(path: string, body?: unknown) => request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined });
 
+function normalizePhoneNumber(phoneNumber: string): string {
+  const compact = phoneNumber.trim().replace(/[\s().-]/g, "");
+  if (compact.startsWith("+")) return compact;
+  if (compact.startsWith("00")) return `+${compact.slice(2)}`;
+  return `+${compact}`;
+}
+
 export const session = {
   role: () => localStorage.getItem("role") ?? "",
   isLoggedIn: () => !!localStorage.getItem("accessToken"),
@@ -124,12 +131,15 @@ export const api = {
   login: (email: string, password: string) => post<Tokens>("/auth/login", { email: email.trim(), password }),
   requestDoctorRegistrationCode: (email: string, phoneNumber: string) =>
     post<SmsCodeChallenge>("/auth/registration/request-code", {
-      email: email.trim(), phoneNumber: phoneNumber.trim(), purpose: "DOCTOR",
+      email: email.trim(), phoneNumber: normalizePhoneNumber(phoneNumber), purpose: "DOCTOR",
     }),
   verifyRegistrationCode: (challengeId: string, code: string) =>
     post<SmsVerificationTicket>("/auth/registration/verify-code", { challengeId, code }),
   registerDoctor: (registration: DoctorRegistrationRequest) =>
-    post<DoctorRegistrationReceipt>("/auth/register-doctor", registration),
+    post<DoctorRegistrationReceipt>("/auth/register-doctor", {
+      ...registration,
+      phoneNumber: normalizePhoneNumber(registration.phoneNumber),
+    }),
   acceptDoctorInvitation: (token: string, password: string) =>
     post<Tokens>("/auth/accept-doctor-invitation", { token, password }),
   stats: () => get<Record<string, number>>("/admin/stats"),

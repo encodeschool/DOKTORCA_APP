@@ -5,6 +5,13 @@ import { useI18n } from "../i18n";
 import LocationPicker from "../components/LocationPicker";
 import { api, DoctorRegistrationRequest } from "../services/api";
 
+function formatPhoneInput(value: string): string {
+  const compact = value.replace(/[\s().-]/g, "");
+  if (compact.startsWith("+")) return compact;
+  if (compact.startsWith("00")) return `+${compact.slice(2)}`;
+  return compact;
+}
+
 const INITIAL_FORM: DoctorRegistrationRequest = {
   fullName: "",
   email: "",
@@ -156,11 +163,11 @@ export default function DoctorRegistrationPage() {
           </label>
           <label className="directory-field">
             <span>{t("phoneNumber")}</span>
-            <input required type="tel" maxLength={16} autoComplete="tel"
-              pattern="\\+[1-9][0-9]{7,14}" placeholder="+998901234567"
+            <input required type="tel" maxLength={32} autoComplete="tel"
+              pattern="[+]?[1-9][0-9]{7,14}" placeholder="+998901234567"
               value={form.phoneNumber}
               onChange={(event) => {
-                setForm({ ...form, phoneNumber: event.target.value });
+                setForm({ ...form, phoneNumber: formatPhoneInput(event.target.value) });
                 resetVerification();
               }} />
           </label>

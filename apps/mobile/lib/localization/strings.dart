@@ -85,6 +85,8 @@ class Strings {
       'password': 'Password',
       'fullName': 'Full name',
       'phoneNumber': 'Phone number (+country code)',
+      'invalidPhoneNumber':
+          'Enter a valid phone number with country code, e.g. +998901234567.',
       'verificationCode': 'SMS verification code',
       'sendVerificationCode': 'Send code',
       'resendVerificationCode': 'Resend code',
@@ -290,6 +292,8 @@ class Strings {
       'password': 'Пароль',
       'fullName': 'Имя и фамилия',
       'phoneNumber': 'Номер телефона (+код страны)',
+      'invalidPhoneNumber':
+          'Введите правильный номер с кодом страны, например +998901234567.',
       'verificationCode': 'Код подтверждения из SMS',
       'sendVerificationCode': 'Отправить код',
       'resendVerificationCode': 'Отправить код ещё раз',
@@ -494,6 +498,8 @@ class Strings {
       'password': 'Parol',
       'fullName': 'Ism familiya',
       'phoneNumber': 'Telefon raqami (+mamlakat kodi)',
+      'invalidPhoneNumber':
+          'Mamlakat kodi bilan to‘g‘ri raqam kiriting, masalan +998901234567.',
       'verificationCode': 'SMS tasdiqlash kodi',
       'sendVerificationCode': 'Kodni yuborish',
       'resendVerificationCode': 'Kodni qayta yuborish',

@@ -71,6 +71,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _requestCode() async {
+    final phoneNumber = normalizePhoneNumber(_phone.text);
+    if (!RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(phoneNumber)) {
+      setState(() => _error = Strings.t('invalidPhoneNumber'));
+      return;
+    }
+
     setState(() {
       _busy = true;
       _error = null;
@@ -79,7 +85,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       _challengeId = await ApiClient.instance.requestRegistrationCode(
         _email.text.trim(),
-        _phone.text.trim(),
+        phoneNumber,
         'PATIENT',
       );
       _code.clear();

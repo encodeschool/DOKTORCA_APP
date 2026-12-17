@@ -84,17 +84,24 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 const get = <T,>(path: string) => request<T>(path);
 const post = <T,>(path: string, body?: unknown) => request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined });
 
+function normalizePhoneNumber(phoneNumber: string): string {
+  const compact = phoneNumber.trim().replace(/[\s().-]/g, "");
+  if (compact.startsWith("+")) return compact;
+  if (compact.startsWith("00")) return `+${compact.slice(2)}`;
+  return `+${compact}`;
+}
+
 export const api = {
   login: (email: string, password: string) => post<Tokens>("/auth/login", { email: email.trim(), password }),
   requestRegistrationCode: (email: string, phoneNumber: string, purpose: RegistrationPurpose) =>
     post<SmsCodeChallenge>("/auth/registration/request-code", {
-      email: email.trim(), phoneNumber: phoneNumber.trim(), purpose,
+      email: email.trim(), phoneNumber: normalizePhoneNumber(phoneNumber), purpose,
     }),
   verifyRegistrationCode: (challengeId: string, code: string) =>
     post<SmsVerificationTicket>("/auth/registration/verify-code", { challengeId, code }),
   register: (fullName: string, email: string, password: string, phoneNumber: string, verificationToken: string) =>
     post<Tokens>("/auth/register", {
-      fullName, email: email.trim(), password, phoneNumber: phoneNumber.trim(), verificationToken,
+      fullName, email: email.trim(), password, phoneNumber: normalizePhoneNumber(phoneNumber), verificationToken,
     }),
   nearbyDoctors: (lat: number, lon: number, radius: number, specialization?: string) => {
     const q = new URLSearchParams({ latitude: String(lat), longitude: String(lon), radius: String(radius) });

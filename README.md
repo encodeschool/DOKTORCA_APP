@@ -118,10 +118,15 @@ Production addresses:
      -d www.api-doktorcha.encode.uz
    ```
 
-7. Configure the restricted sudo permission described in the GitHub Actions section below. Then rerun the workflow; it installs the HTTPS reverse proxy, validates Compose, builds and starts the production stack, and checks the public endpoints. You can also start it manually:
+7. Configure the restricted sudo permission described in the GitHub Actions section below. Then rerun the workflow; it finds an unexpired certificate for each hostname under `/etc/letsencrypt/live` (one SAN certificate or separate certificates both work, regardless of Certbot certificate name), creates stable symlinks in `/home/encode/doktorcha/.deploy-certs`, installs the HTTPS reverse proxy, validates Compose, builds and starts the production stack, and checks the public endpoints. Certificate renewals continue to work because the symlinks point to Certbot's `live` paths. You can also start it manually:
 
    ```bash
    cd /home/encode/doktorcha
+   mkdir -p .deploy-certs
+   for domain in doktorcha.encode.uz www.doktorcha.encode.uz admin-doktorcha.encode.uz www.admin-doktorcha.encode.uz api-doktorcha.encode.uz www.api-doktorcha.encode.uz; do
+     ln -sfn /etc/letsencrypt/live/doktorcha.encode.uz/fullchain.pem ".deploy-certs/$domain.fullchain.pem"
+     ln -sfn /etc/letsencrypt/live/doktorcha.encode.uz/privkey.pem ".deploy-certs/$domain.privkey.pem"
+   done
    sudo cp deploy/nginx/doktorcha.conf /etc/nginx/sites-available/doktorcha
    sudo nginx -t
    sudo systemctl reload nginx

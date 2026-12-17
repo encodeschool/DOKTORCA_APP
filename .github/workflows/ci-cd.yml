@@ -362,7 +362,61 @@ jobs:
             --remove-orphans
 
           # -----------------------------------
-          # 7. SHOW CONTAINER STATUS
+          # 7. WAIT FOR THE BACKEND TO BE READY
+          # -----------------------------------
+
+          echo "Waiting for backend API readiness..."
+
+          api_ready=false
+          attempt=1
+
+          while [ "$attempt" -le 36 ]; do
+            if curl \
+              --fail \
+              --silent \
+              --max-time 5 \
+              http://127.0.0.1:18081/actuator/health \
+              >/dev/null 2>&1; then
+
+              api_ready=true
+              break
+            fi
+
+            if [ "$((attempt % 6))" -eq 0 ]; then
+              echo "Backend is still starting ($attempt/36 checks)."
+            fi
+
+            sleep 5
+            attempt=$((attempt + 1))
+          done
+
+          if [ "$api_ready" != true ]; then
+            echo "::error::Backend API did not become healthy within 3 minutes."
+            echo "Last health response:"
+            curl \
+              --silent \
+              --show-error \
+              --include \
+              --max-time 10 \
+              http://127.0.0.1:18081/actuator/health || true
+
+            echo "Container status:"
+            docker compose \
+              -f docker-compose.prod.yml \
+              ps --all
+
+            echo "Backend and database logs:"
+            docker compose \
+              -f docker-compose.prod.yml \
+              logs --tail=200 backend postgres
+
+            exit 1
+          fi
+
+          echo "Backend API is healthy."
+
+          # -----------------------------------
+          # 8. SHOW CONTAINER STATUS
           # -----------------------------------
 
           echo "Production container status:"

@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  ci:
+  backend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,25 +26,55 @@ jobs:
         working-directory: apps/backend
         run: mvn --batch-mode verify
 
+  admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
-          cache-dependency-path: |
-            apps/admin/package-lock.json
-            apps/web/package-lock.json
+          cache-dependency-path: apps/admin/package-lock.json
 
-      - name: Check and build admin
+      - name: Install dependencies
         working-directory: apps/admin
-        run: npm ci && npm run typecheck && npm run build
+        run: npm ci
 
-      - name: Check and build website
+      - name: Type-check admin
+        working-directory: apps/admin
+        run: npm run typecheck
+
+      - name: Build admin
+        working-directory: apps/admin
+        run: npm run build
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
         working-directory: apps/web
-        run: npm ci && npm run typecheck && npm run build
+        run: npm ci
+
+      - name: Type-check website
+        working-directory: apps/web
+        run: npm run typecheck
+
+      - name: Build website
+        working-directory: apps/web
+        run: npm run build
 
   deploy:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: ci
+    needs: [backend, admin, web]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,9 +82,13 @@ jobs:
       - name: Configure SSH
         env:
           SSH_PRIVATE_KEY: ${{ secrets.VDS_SSH_PRIVATE_KEY }}
+          VDS_HOST: ${{ secrets.VDS_HOST }}
+          VDS_USER: ${{ secrets.VDS_USER }}
         run: |
           set -eu
           : "${SSH_PRIVATE_KEY:?Add the VDS_SSH_PRIVATE_KEY repository secret}"
+          : "${VDS_HOST:?Add the VDS_HOST repository secret (hostname or IP, without a scheme)}"
+          : "${VDS_USER:?Add the VDS_USER repository secret (for example: encode)}"
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
@@ -64,7 +98,6 @@ jobs:
           VDS_HOST: ${{ secrets.VDS_HOST }}
         run: |
           set -eu
-          : "${VDS_HOST:?Add the VDS_HOST repository secret (hostname or IP, without a scheme)}"
           if ! ssh-keyscan -H -T 10 "$VDS_HOST" > ~/.ssh/known_hosts 2> ~/.ssh/keyscan.log; then
             cat ~/.ssh/keyscan.log >&2
             echo "::error::Could not scan the VDS SSH host key."
@@ -82,20 +115,14 @@ jobs:
           VDS_HOST: ${{ secrets.VDS_HOST }}
           VDS_USER: ${{ secrets.VDS_USER }}
         run: |
-          set -eu
-          : "${VDS_HOST:?Add the VDS_HOST repository secret (hostname or IP, without a scheme)}"
-          : "${VDS_USER:?Add the VDS_USER repository secret (for example: encode)}"
-          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$VDS_USER@$VDS_HOST" '
-            set -eu
-            mkdir -p /home/encode/doktorcha
-          '
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$VDS_USER@$VDS_HOST" 'mkdir -p /home/encode/doktorcha'
 
       - name: Copy project to VDS
         env:
           VDS_HOST: ${{ secrets.VDS_HOST }}
           VDS_USER: ${{ secrets.VDS_USER }}
         run: |
-          set -euo pipefail
           rsync -az --delete \
             --exclude='/.env' \
             --filter='P /.env' \
@@ -111,36 +138,39 @@ jobs:
             -e "ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes" \
             ./ "$VDS_USER@$VDS_HOST:/home/encode/doktorcha/"
 
-      # - name: Deploy production stack
-      #   env:
-      #     VDS_HOST: ${{ secrets.VDS_HOST }}
-      #     VDS_USER: ${{ secrets.VDS_USER }}
-      #   run: |
-      #     set -eu
-      #     ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$VDS_USER@$VDS_HOST" '
-      #       set -eu
-      #       cd /home/encode/doktorcha
-      #       if [ ! -f .env ]; then
-      #         cp deploy/.env.prod.example .env
-      #         chmod 600 .env
-      #         echo "::error::Created /home/encode/doktorcha/.env from the example. Fill in the production secrets, finish TLS setup, then rerun this workflow."
-      #         exit 1
-      #       fi
-      #       if grep -q "replace-with-" .env; then
-      #         echo "::error::Replace all template values in /home/encode/doktorcha/.env before deploying."
-      #         exit 1
-      #       fi
-      #       if [ ! -f /etc/letsencrypt/live/doktorcha.encode.uz/fullchain.pem ] || [ ! -f /etc/letsencrypt/live/doktorcha.encode.uz/privkey.pem ]; then
-      #         echo "::error::TLS certificate is missing. Follow the Certbot setup in README.md, then rerun this workflow."
-      #         exit 1
-      #       fi
-      #       sudo -n /usr/bin/cp /home/encode/doktorcha/deploy/nginx/doktorcha.conf /etc/nginx/sites-available/doktorcha
-      #       sudo -n /usr/sbin/nginx -t
-      #       sudo -n /usr/bin/systemctl reload nginx
-      #       docker compose -f docker-compose.prod.yml config --quiet
-      #       docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
-      #       docker compose -f docker-compose.prod.yml ps
-      #     '
+      - name: Deploy production stack
+        env:
+          VDS_HOST: ${{ secrets.VDS_HOST }}
+          VDS_USER: ${{ secrets.VDS_USER }}
+        run: |
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$VDS_USER@$VDS_HOST" 'bash -se' <<'REMOTE'
+          set -eu
+          cd /home/encode/doktorcha
+
+          if [ ! -f .env ]; then
+            cp deploy/.env.prod.example .env
+            chmod 600 .env
+            echo "Created /home/encode/doktorcha/.env from the production template."
+            echo "Fill in its secrets, finish TLS setup, then rerun this workflow."
+            exit 1
+          fi
+          if grep -q "replace-with-" .env; then
+            echo "Replace all template values in /home/encode/doktorcha/.env before deploying." >&2
+            exit 1
+          fi
+          if [ ! -f /etc/letsencrypt/live/doktorcha.encode.uz/fullchain.pem ] || [ ! -f /etc/letsencrypt/live/doktorcha.encode.uz/privkey.pem ]; then
+            echo "TLS certificate is missing. Finish the Certbot setup, then rerun this workflow." >&2
+            exit 1
+          fi
+
+          sudo -n /usr/bin/cp /home/encode/doktorcha/deploy/nginx/doktorcha.conf /etc/nginx/sites-available/doktorcha
+          sudo -n /usr/sbin/nginx -t
+          sudo -n /usr/bin/systemctl reload nginx
+          docker compose -f docker-compose.prod.yml config --quiet
+          docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
+          docker compose -f docker-compose.prod.yml ps
+          REMOTE
 
       - name: Check deployed services
         run: |

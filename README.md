@@ -51,7 +51,7 @@ Production addresses:
 | Admin panel | https://admin-doktorcha.encode.uz | https://www.admin-doktorcha.encode.uz (redirects) |
 | API | https://api-doktorcha.encode.uz | https://www.api-doktorcha.encode.uz (redirects) |
 
-`docker-compose.prod.yml` runs the API, admin, website, and PostGIS database. Only the host Nginx reverse proxy is public; app ports bind to loopback (`18080`, `13000`, `13001`) so they do not conflict with the development ports. PostgreSQL is not exposed outside Docker. Persistent database and encrypted uploads are Docker volumes; back up both and keep `STORAGE_ENCRYPTION_KEY` safe.
+`docker-compose.prod.yml` runs the API, admin, website, and PostGIS database. Only the host Nginx reverse proxy is public; app ports bind to loopback (`18081`, `13000`, `13001`). The API uses `18081` to avoid a conflict with the Slideforge service already using host port `18080`. PostgreSQL is not exposed outside Docker. Persistent database and encrypted uploads are Docker volumes; back up both and keep `STORAGE_ENCRYPTION_KEY` safe.
 
 ### First-time VDS setup (Ubuntu)
 

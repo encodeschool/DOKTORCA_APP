@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import DoctorCard from "../components/DoctorCard";
 import MapView, { MapMarker } from "../components/MapView";
 import { useI18n } from "../i18n";
@@ -73,45 +73,120 @@ export default function DoctorsPage() {
     }
   }
 
+  function submitCitySearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void searchCity();
+  }
+
   const markers: MapMarker[] = [
     ...doctors.map((d) => ({ id: `d${d.id}`, lat: d.latitude, lon: d.longitude, label: `${d.fullName} · ${d.specialization}`, color: COLORS.DOCTORS })),
     ...places.map((p) => ({ id: `p${p.id}`, lat: p.latitude, lon: p.longitude, label: p.name, color: COLORS[type] })),
   ];
 
+  const resultCount = doctors.length + places.length;
+
   return (
-    <>
-      <h1>{t("doctors")}</h1>
-      {locationNote && <p className="error">{t("locationWhy")}</p>}
-      <div className="row" style={{ marginBottom: 12 }}>
-        <button className="btn secondary" onClick={useMyLocation}>📍 {t("useMyLocation")}</button>
-        <input placeholder={t("searchCity")} value={city} onChange={(e) => setCity(e.target.value)} onKeyDown={(e) => e.key === "Enter" && searchCity()} />
-        <button className="btn" onClick={searchCity}>{t("search")}</button>
-        <select value={radius} onChange={(e) => setRadius(Number(e.target.value))} aria-label={t("radius")}>
-          {[1, 5, 10, 25].map((r) => <option key={r} value={r}>{r} km</option>)}
-        </select>
-        {moved && <button className="btn" onClick={() => { setCenter(moved); setMoved(null); }}>{t("searchArea")}</button>}
-      </div>
-      <div className="row" style={{ marginBottom: 12 }}>
-        {TYPES.map((x) => <button key={x} className={`chip ${type === x ? "on" : ""}`} onClick={() => setType(x)}>{t(LABELS[x])}</button>)}
-        {type === "DOCTORS" && specializations.map((s) => (
-          <button key={s} className={`chip ${specialization === s ? "on" : ""}`} onClick={() => setSpecialization(specialization === s ? "" : s)}>{s}</button>
-        ))}
-      </div>
-      {specializationError && <p className="error" role="alert">{specializationError}</p>}
-      <MapView center={center} markers={markers} onMoved={(la, lo) => setMoved([la, lo])} />
-      {loading && <p>{t("loading")}</p>}
-      {error && <p className="error" role="alert">{error}</p>}
-      {!loading && !error && markers.length === 0 && <p>{t("empty")}</p>}
-      <div className="grid" style={{ marginTop: 16 }}>
-        {doctors.map((d) => <DoctorCard key={d.id} doctor={d} />)}
-        {places.map((p) => (
-          <div className="card" key={p.id}>
-            <h3 style={{ margin: 0 }}>{p.name}</h3>
-            <p className="muted">{p.address ?? ""}</p>
-            <strong>{p.distanceKm.toFixed(1)} km</strong>
+    <div className="doctor-map">
+      <div className="doctor-map-workspace">
+        <aside className="doctor-map-sidebar" aria-label={t("doctors")}>
+          <div className="doctor-map-sidebar-heading">
+            <div>
+              <h1>{t("doctors")}</h1>
+              <p>{resultCount} {t("results")}</p>
+            </div>
+            <select value={radius} onChange={(event) => setRadius(Number(event.target.value))} aria-label={t("radius")}>
+              {[1, 5, 10, 25].map((value) => <option key={value} value={value}>{value} km</option>)}
+            </select>
           </div>
-        ))}
+          <form className="doctor-map-search" role="search" onSubmit={submitCitySearch}>
+            <input
+              placeholder={t("searchCity")}
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+              aria-label={t("searchCity")}
+            />
+            <button className="btn" type="submit">{t("search")}</button>
+          </form>
+          <button className="btn secondary doctor-map-location" onClick={useMyLocation}>
+            <span aria-hidden="true">⌖</span> {t("useMyLocation")}
+          </button>
+          <div className="doctor-map-filter-section">
+            <h2 id="doctor-map-type-heading">{t("careType")}</h2>
+            <div className="doctor-map-filters" role="group" aria-labelledby="doctor-map-type-heading">
+            {TYPES.map((value) => (
+              <button
+                key={value}
+                className={`chip ${type === value ? "on" : ""}`}
+                onClick={() => setType(value)}
+                aria-pressed={type === value}
+              >
+                {t(LABELS[value])}
+              </button>
+            ))}
+            </div>
+          </div>
+          {type === "DOCTORS" && (
+            <div className="doctor-map-filter-section">
+              <h2 id="doctor-map-specialization-heading">{t("specialization")}</h2>
+              <div className="doctor-map-specialties" role="group" aria-labelledby="doctor-map-specialization-heading">
+                <button
+                  className={`chip ${specialization === "" ? "on" : ""}`}
+                  onClick={() => setSpecialization("")}
+                  aria-pressed={specialization === ""}
+                >
+                  {t("anySpecialization")}
+                </button>
+                {specializations.map((value) => (
+                  <button
+                    key={value}
+                    className={`chip ${specialization === value ? "on" : ""}`}
+                    onClick={() => setSpecialization(specialization === value ? "" : value)}
+                    aria-pressed={specialization === value}
+                  >
+                    {value}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {locationNote && <p className="error doctor-map-message">{t("locationWhy")}</p>}
+          {specializationError && <p className="error doctor-map-message" role="alert">{specializationError}</p>}
+          {error && <p className="error doctor-map-message" role="alert">{error}</p>}
+          <div className="doctor-map-results" aria-live="polite">
+            {loading ? <p className="muted">{t("loading")}</p> : resultCount === 0 && !error ? <p className="muted">{t("empty")}</p> : (
+              <>
+                {doctors.map((doctor) => (
+                  <div className="doctor-map-result" key={doctor.id}>
+                    <DoctorCard doctor={doctor} />
+                  </div>
+                ))}
+                {places.map((place) => (
+                  <article className="doctor-map-place card" key={place.id}>
+                    <h2>{place.name}</h2>
+                    <p className="muted">{place.address ?? ""}</p>
+                    <strong>{place.distanceKm.toFixed(1)} km</strong>
+                  </article>
+                ))}
+              </>
+            )}
+          </div>
+        </aside>
+        <section className="doctor-map-canvas" aria-label={t("map")}>
+          <MapView
+            center={center}
+            markers={markers}
+            fullHeight
+            onMoved={(lat, lon) => {
+              if (Math.abs(lat - center[0]) > 0.0001 || Math.abs(lon - center[1]) > 0.0001) setMoved([lat, lon]);
+            }}
+          />
+          {moved && (
+            <button className="btn doctor-map-area-search" onClick={() => { setCenter(moved); setMoved(null); }}>
+              {t("searchArea")}
+            </button>
+          )}
+        </section>
       </div>
-    </>
+    </div>
   );
 }

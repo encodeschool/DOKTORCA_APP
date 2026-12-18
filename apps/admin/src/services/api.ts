@@ -3,6 +3,9 @@ const API_URL = import.meta.env.VITE_API_URL ??
 
 export interface ApiError { code: string; message: string; details: string[] }
 export interface Tokens { accessToken: string; refreshToken: string; role: string }
+export interface UserProfile { id: string; email: string; fullName: string; phoneNumber?: string | null; role: string }
+export interface UpdateUserProfile { fullName: string }
+export interface ChangePasswordRequest { currentPassword: string; newPassword: string }
 export interface SmsCodeChallenge { challengeId: string; expiresAt: string }
 export interface SmsVerificationTicket { verificationToken: string }
 
@@ -104,6 +107,7 @@ async function request<T>(path: string, init: RequestInit = {}, allowRefresh = t
 }
 const get = <T,>(path: string) => request<T>(path);
 const post = <T,>(path: string, body?: unknown) => request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined });
+const put = <T,>(path: string, body: unknown) => request<T>(path, { method: "PUT", body: JSON.stringify(body) });
 
 function normalizePhoneNumber(phoneNumber: string): string {
   const compact = phoneNumber.trim().replace(/[\s().-]/g, "");
@@ -129,6 +133,9 @@ export const session = {
 
 export const api = {
   login: (email: string, password: string) => post<Tokens>("/auth/login", { email: email.trim(), password }),
+  me: () => get<UserProfile>("/users/me"),
+  updateMe: (profile: UpdateUserProfile) => put<UserProfile>("/users/me", profile),
+  changePassword: (password: ChangePasswordRequest) => put<void>("/users/me/password", password),
   requestDoctorRegistrationCode: (email: string, phoneNumber: string) =>
     post<SmsCodeChallenge>("/auth/registration/request-code", {
       email: email.trim(), phoneNumber: normalizePhoneNumber(phoneNumber), purpose: "DOCTOR",

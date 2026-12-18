@@ -6,6 +6,7 @@ interface Props {
   center: [number, number];
   markers: MapMarker[];
   onMoved?: (lat: number, lon: number) => void;   // used by "Search this area"
+  fullHeight?: boolean;
 }
 
 function Recenter({ center }: { center: [number, number] }) {
@@ -15,14 +16,22 @@ function Recenter({ center }: { center: [number, number] }) {
 }
 
 function MoveListener({ onMoved }: { onMoved?: Props["onMoved"] }) {
-  useMapEvents({ moveend: (e) => { const c = e.target.getCenter(); onMoved?.(c.lat, c.lng); } });
+  useMapEvents({
+    dragend: (e) => { const c = e.target.getCenter(); onMoved?.(c.lat, c.lng); },
+    zoomend: (e) => { const c = e.target.getCenter(); onMoved?.(c.lat, c.lng); },
+  });
   return null;
 }
 
 /** OpenStreetMap map (Leaflet). To switch provider, change the TileLayer URL only. */
-export default function MapView({ center, markers, onMoved }: Props) {
+export default function MapView({ center, markers, onMoved, fullHeight = false }: Props) {
   return (
-    <MapContainer center={center} zoom={13} style={{ height: 420, borderRadius: 16 }}>
+    <MapContainer
+      center={center}
+      zoom={13}
+      className="leaflet-map"
+      style={{ height: fullHeight ? "100%" : 420, borderRadius: fullHeight ? 0 : 16 }}
+    >
       <TileLayer
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

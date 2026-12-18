@@ -9,10 +9,11 @@ import FamilyPage from "./pages/FamilyPage";
 import HomePage from "./pages/HomePage";
 import NotificationsPage from "./pages/NotificationsPage";
 import PrescriptionsPage from "./pages/PrescriptionsPage";
+import ProfilePage from "./pages/ProfilePage";
 import TimelinePage from "./pages/TimelinePage";
 import { api, NOTIFICATIONS_UPDATED_EVENT, session } from "./services/api";
 
-type IconName = "home" | "doctors" | "appointments" | "family" | "timeline" | "prescriptions" | "notifications" | "account";
+type IconName = "home" | "doctors" | "appointments" | "family" | "timeline" | "prescriptions" | "notifications" | "profile" | "account";
 
 function Icon({ name }: { name: IconName }) {
   const common = {
@@ -37,6 +38,8 @@ function Icon({ name }: { name: IconName }) {
       return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="M6 3.5h9l4 4V20a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z" /><path d="M14.5 3.5v5h5m-8 3v6m-3-3h6" /></svg>;
     case "notifications":
       return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 12h4" /></svg>;
+    case "profile":
+      return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><circle cx="12" cy="8" r="3.5" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>;
     case "account":
       return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="M10 17l5-5-5-5m5 5H3" /><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" /></svg>;
   }
@@ -51,6 +54,7 @@ function Layout() {
   const { t, lang, setLang } = useI18n();
   const location = useLocation();
   const isAuthPage = location.pathname === "/login";
+  const isMapPage = location.pathname === "/doctors";
   const [loggedIn, setLoggedIn] = useState(session.isLoggedIn);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationCountError, setNotificationCountError] = useState(false);
@@ -116,6 +120,11 @@ function Layout() {
           </nav>
           <div className="site-tools">
             {loggedIn && (
+              <NavLink to="/profile" className="site-profile-link" aria-label={t("profile")} title={t("profile")}>
+                <Icon name="profile" /><span>{t("profile")}</span>
+              </NavLink>
+            )}
+            {loggedIn && (
               <NavLink
                 to="/notifications"
                 className={`site-notifications${unreadCount > 0 ? " has-unread" : ""}${notificationCountError ? " has-error" : ""}`}
@@ -152,7 +161,7 @@ function Layout() {
           </div>
         </header>
       )}
-      <main className={isAuthPage ? "auth-main" : undefined}>
+      <main className={isAuthPage ? "auth-main" : isMapPage ? "doctor-map-main" : undefined}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/doctors" element={<DoctorsPage />} />
@@ -160,6 +169,7 @@ function Layout() {
           <Route path="/login" element={loggedIn ? <Navigate to="/" replace /> : <AuthPage />} />
           <Route path="/appointments" element={<Private><AppointmentsPage /></Private>} />
           <Route path="/prescriptions" element={<Private><PrescriptionsPage /></Private>} />
+          <Route path="/profile" element={<Private><ProfilePage /></Private>} />
           <Route path="/timeline" element={<Private><TimelinePage /></Private>} />
           <Route path="/family" element={<Private><FamilyPage /></Private>} />
           <Route path="/notifications" element={<Private><NotificationsPage /></Private>} />

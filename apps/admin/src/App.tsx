@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { I18nProvider, Lang, useI18n } from "./i18n";
 import AppointmentsPage from "./pages/AppointmentsPage";
 import DashboardPage from "./pages/DashboardPage";
@@ -11,9 +11,10 @@ import MapPage from "./pages/MapPage";
 import MessagesPage from "./pages/MessagesPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import PatientsPage from "./pages/PatientsPage";
+import ProfilePage from "./pages/ProfilePage";
 import { api, NOTIFICATIONS_UPDATED_EVENT, session } from "./services/api";
 
-type IconName = "dashboard" | "directory" | "map" | "appointments" | "patients" | "messages" | "notifications" | "logout";
+type IconName = "dashboard" | "directory" | "map" | "appointments" | "patients" | "messages" | "notifications" | "profile" | "logout";
 
 function Icon({ name }: { name: IconName }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -32,6 +33,8 @@ function Icon({ name }: { name: IconName }) {
       return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="M20.5 11.5a8.5 8.5 0 0 1-8.8 8.5 9 9 0 0 1-3.8-.9L3 20l1.1-4.2a8.2 8.2 0 0 1-1-4.3A8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 8.5 8.5Z" /><path d="M8 11.5h8m-8 3h5" /></svg>;
     case "notifications":
       return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 12h4" /></svg>;
+    case "profile":
+      return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><circle cx="12" cy="8" r="3.5" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>;
     case "logout":
       return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="M10 17l5-5-5-5m5 5H3" /><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" /></svg>;
   }
@@ -40,7 +43,9 @@ function Icon({ name }: { name: IconName }) {
 /** Menu items depend on the role stored at login (the backend enforces access too). */
 function Shell() {
   const { t, lang, setLang } = useI18n();
+  const location = useLocation();
   const navigate = useNavigate();
+  const isMapPage = location.pathname === "/map";
   const loggedIn = session.isLoggedIn();
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationCountError, setNotificationCountError] = useState(false);
@@ -95,7 +100,7 @@ function Shell() {
   }
 
   return (
-    <div className="layout">
+    <div className={`layout${isMapPage ? " layout-map" : ""}`}>
       <nav className="sidebar" aria-label="Main navigation">
         <div className="brand-lockup">
           <img className="brand-logo" src="/salomat-mark.png" alt="" />
@@ -132,6 +137,14 @@ function Shell() {
                 </span>
               )}
             </NavLink>
+            <NavLink
+              to="/profile"
+              className={`topbar-profile${location.pathname === "/profile" ? " active" : ""}`}
+              aria-label={t("profile")}
+              title={t("profile")}
+            >
+              <Icon name="profile" /><span>{t("profile")}</span>
+            </NavLink>
             <label className="language-picker">
               <span className="visually-hidden">{t("language")}</span>
               <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} aria-label={t("language")}>
@@ -152,6 +165,7 @@ function Shell() {
             <Route path="/patients" element={<PatientsPage />} />
             <Route path="/messages" element={<MessagesPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
           </Routes>
         </main>
       </div>

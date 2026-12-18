@@ -6,6 +6,9 @@ import { api, NearbyDoctor, NearbyPlace, PlaceHit } from "../services/api";
 
 const TYPES = ["DOCTORS", "CLINIC", "HOSPITAL", "LABORATORY", "PHARMACY"];
 const COLORS: Record<string, string> = { DOCTORS: "#0c8176", CLINIC: "#42a99d", HOSPITAL: "#b83c4a", LABORATORY: "#c58a1b", PHARMACY: "#64872e" };
+const TYPE_LABELS: Record<string, "doctors" | "clinic" | "hospital" | "laboratory" | "pharmacy"> = {
+  DOCTORS: "doctors", CLINIC: "clinic", HOSPITAL: "hospital", LABORATORY: "laboratory", PHARMACY: "pharmacy",
+};
 
 /** Doctors, clinics, hospitals, laboratories and pharmacies on an OpenStreetMap map. */
 export default function MapPage() {
@@ -39,6 +42,7 @@ export default function MapPage() {
   useEffect(load, [load]);
 
   async function searchCity() {
+    if (!city.trim()) return;
     try {
       const found = await api.geocode(city);
       if (found[0]) setCenter([found[0].latitude, found[0].longitude]);
@@ -51,34 +55,83 @@ export default function MapPage() {
   ];
 
   return (
-    <>
-      <h1>{t("map")}</h1>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-        <input placeholder={t("searchPlace")} value={city} onChange={(e) => setCity(e.target.value)} onKeyDown={(e) => e.key === "Enter" && searchCity()} />
-        <button className="btn" onClick={searchCity}>{t("search")}</button>
-        <select value={type} onChange={(e) => setType(e.target.value)}>{TYPES.map((x) => <option key={x}>{x}</option>)}</select>
-        <select value={radius} onChange={(e) => setRadius(Number(e.target.value))} aria-label={t("radius")}>
-          {[1, 5, 10, 25].map((r) => <option key={r} value={r}>{r} km</option>)}
-        </select>
-        {type !== "DOCTORS" && (
-          <label><input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> {t("liveOsm")}</label>
-        )}
-        {pending && <button className="btn" onClick={() => { setCenter(pending); setPending(null); }}>{t("searchArea")}</button>}
-      </div>
-      <MapView center={center} markers={markers} onMoved={(la, lo) => setPending([la, lo])} />
-      {loading && <p>{t("loading")}</p>}
-      {error && <p className="error" role="alert">{error}</p>}
-      {!loading && !error && markers.length === 0 && <p>{t("empty")}</p>}
-      <div className="grid" style={{ marginTop: 16 }}>
-        {doctors.map((d) => <DoctorCard key={d.id} doctor={d} />)}
-        {places.map((p, i) => (
-          <div className="card" key={i}>
-            <h3 style={{ margin: 0 }}>{p.name}</h3>
-            <p style={{ color: "var(--muted)" }}>{p.address ?? ""}</p>
-            <strong>{p.distanceKm.toFixed(1)} km</strong>
+    <div className="admin-map-page">
+      <aside className="admin-map-sidebar" aria-label={t("map")}>
+        <div className="admin-map-heading">
+          <div>
+            <h1>{t("map")}</h1>
+            <p>{markers.length} {t("results")}</p>
           </div>
-        ))}
-      </div>
-    </>
+          <select value={radius} onChange={(event) => setRadius(Number(event.target.value))} aria-label={t("radius")}>
+            {[1, 5, 10, 25].map((value) => <option key={value} value={value}>{value} km</option>)}
+          </select>
+        </div>
+        <form className="admin-map-search" role="search" onSubmit={(event) => { event.preventDefault(); void searchCity(); }}>
+          <input
+            placeholder={t("searchPlace")}
+            value={city}
+            onChange={(event) => setCity(event.target.value)}
+            aria-label={t("searchPlace")}
+          />
+          <button className="btn" type="submit">{t("search")}</button>
+        </form>
+        <div className="admin-map-filter-section">
+          <h2 id="admin-map-type-heading">{t("careType")}</h2>
+          <div className="admin-map-filters" role="group" aria-labelledby="admin-map-type-heading">
+            {TYPES.map((value) => (
+              <button
+                type="button"
+                key={value}
+                className={`chip ${type === value ? "on" : ""}`}
+                onClick={() => setType(value)}
+                aria-pressed={type === value}
+              >
+                {t(TYPE_LABELS[value])}
+              </button>
+            ))}
+          </div>
+        </div>
+        {type !== "DOCTORS" && (
+          <label className="admin-map-live">
+            <input type="checkbox" checked={live} onChange={(event) => setLive(event.target.checked)} />
+            {t("liveOsm")}
+          </label>
+        )}
+        {error && <p className="error admin-map-message" role="alert">{error}</p>}
+        <div className="admin-map-results" aria-live="polite">
+          {loading ? <p className="muted">{t("loading")}</p> : markers.length === 0 && !error ? <p className="muted">{t("empty")}</p> : (
+            <>
+              {doctors.map((doctor) => (
+                <div className="admin-map-result" key={doctor.id}>
+                  <DoctorCard doctor={doctor} />
+                </div>
+              ))}
+              {places.map((place, index) => (
+                <article className="admin-map-place card" key={`${place.name}-${index}`}>
+                  <h2>{place.name}</h2>
+                  <p className="muted">{place.address ?? ""}</p>
+                  <strong>{place.distanceKm.toFixed(1)} km</strong>
+                </article>
+              ))}
+            </>
+          )}
+        </div>
+      </aside>
+      <section className="admin-map-canvas" aria-label={t("map")}>
+        <MapView
+          center={center}
+          markers={markers}
+          onMoved={(lat, lon) => {
+            if (Math.abs(lat - center[0]) > 0.0001 || Math.abs(lon - center[1]) > 0.0001) setPending([lat, lon]);
+          }}
+          fullHeight
+        />
+        {pending && (
+          <button className="btn admin-map-area-search" onClick={() => { setCenter(pending); setPending(null); }}>
+            {t("searchArea")}
+          </button>
+        )}
+      </section>
+    </div>
   );
 }

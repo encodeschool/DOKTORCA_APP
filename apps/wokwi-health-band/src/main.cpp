@@ -52,6 +52,8 @@ uint32_t stepsToday = 0;
 float previousAcceleration = 9.81f;
 int heartRateBpm = 72;
 
+void postMeasurement(const char* type, double value);
+
 bool hasApiCredentials() {
   return strlen(SALOMAT_ACCESS_TOKEN) > 0 &&
          strlen(SALOMAT_FAMILY_MEMBER_ID) > 0;
@@ -121,15 +123,16 @@ void updateHeartRate() {
   }
 }
 
-void addStep() {
+void addStep(bool uploadImmediately = false) {
   ++stepsToday;
   Serial.printf("Step count: %lu\n", static_cast<unsigned long>(stepsToday));
+  if (uploadImmediately) postMeasurement("STEP_COUNT", stepsToday);
 }
 
 void updateSteps() {
   const bool stepButtonPressed = digitalRead(kStepButtonPin) == LOW;
   if (stepButtonPressed && !stepButtonWasPressed) {
-    addStep();
+    addStep(true);
   }
   stepButtonWasPressed = stepButtonPressed;
 

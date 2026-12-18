@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$ApiBaseUrl = "http://localhost:8080/api/v1",
+    [string]$ApiBaseUrl = "https://api-doktorcha.encode.uz/api/v1",
     [string]$WokwiApiBaseUrl = "http://host.wokwi.internal:8080/api/v1"
 )
 
@@ -61,15 +61,47 @@ catch {
     throw "Login succeeded, but the API could not load family profiles."
 }
 
-$self = @($members | Where-Object { $_.relation -eq "SELF" } | Select-Object -First 1)
+$familyProfiles = @($members | Where-Object { $_.id })
+$self = @($familyProfiles | Where-Object { $_.relation -eq "SELF" } | Select-Object -First 1)
 if ($self.Count -eq 0 -or -not $self[0].id) {
     throw "No SELF family profile was found. Sign in with a patient account."
+}
+
+$selectedProfile = $self[0]
+$selfIndex = 1
+for ($index = 0; $index -lt $familyProfiles.Count; $index++) {
+    if ($familyProfiles[$index].id -eq $self[0].id) {
+        $selfIndex = $index + 1
+        break
+    }
+}
+
+if ($familyProfiles.Count -gt 1) {
+    Write-Host "Choose the family profile for the simulator (default is SELF):"
+    for ($index = 0; $index -lt $familyProfiles.Count; $index++) {
+        $profile = $familyProfiles[$index]
+        $name = [string]$profile.fullName
+        if (-not $name) {
+            $name = "Family member"
+        }
+        Write-Host ("  {0}. {1} ({2})" -f ($index + 1), $name, $profile.relation)
+    }
+
+    [int]$selectedIndex = $selfIndex
+    $selection = (Read-Host "Profile number [$selfIndex]").Trim()
+    if ($selection -and -not [int]::TryParse($selection, [ref]$selectedIndex)) {
+        throw "Enter one of the listed profile numbers."
+    }
+    if ($selectedIndex -lt 1 -or $selectedIndex -gt $familyProfiles.Count) {
+        throw "Enter one of the listed profile numbers."
+    }
+    $selectedProfile = $familyProfiles[$selectedIndex - 1]
 }
 
 if ($session.accessToken -notmatch '^[A-Za-z0-9._-]+$') {
     throw "The returned access token has an unexpected format."
 }
-if ($self[0].id -notmatch '^[0-9a-fA-F-]{36}$') {
+if ($selectedProfile.id -notmatch '^[0-9a-fA-F-]{36}$') {
     throw "The family profile ID has an unexpected format."
 }
 
@@ -83,7 +115,7 @@ $header = @(
     "// Generated for local Wokwi testing. This file is ignored by Git.",
     "#define SALOMAT_API_BASE `"$($wokwiApi.AbsoluteUri.TrimEnd('/'))`"",
     "#define SALOMAT_ACCESS_TOKEN `"$($session.accessToken)`"",
-    "#define SALOMAT_FAMILY_MEMBER_ID `"$($self[0].id)`"",
+    "#define SALOMAT_FAMILY_MEMBER_ID `"$($selectedProfile.id)`"",
     "",
     "// Wokwi demo location: central Tashkent.",
     "#define SIMULATED_LATITUDE 41.3111",
@@ -100,5 +132,8 @@ $header = @(
 $session = $null
 $headers = $null
 $members = $null
+$familyProfiles = $null
+$selectedProfile = $null
+$self = $null
 $header = $null
 Write-Host "Wrote local simulator credentials to include/secrets.h. Token value was not printed."

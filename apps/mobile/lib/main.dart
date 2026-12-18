@@ -10,6 +10,7 @@ import 'features/profile/profile_screen.dart';
 import 'localization/strings.dart';
 import 'widgets/app_backdrop.dart';
 import 'widgets/glass_bottom_bar.dart';
+import 'widgets/loading_screen.dart';
 
 void main() => runApp(const SalomatApp());
 
@@ -51,7 +52,7 @@ class _SalomatAppState extends State<SalomatApp> {
           ],
         ),
         home: _signedIn == null
-            ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+            ? const SalomatLoadingScreen()
             : RootShell(
                 isSignedIn: _signedIn!,
                 onSignedIn: () => setState(() => _signedIn = true),
@@ -129,7 +130,10 @@ class _RootShellState extends State<RootShell> {
         const AppointmentsScreen()
       else
         const SizedBox.shrink(),
-      if (widget.isSignedIn) const HealthScreen() else const SizedBox.shrink(),
+      if (widget.isSignedIn)
+        HealthScreen(isVisible: _index == 3)
+      else
+        const SizedBox.shrink(),
       if (widget.isSignedIn)
         ProfileScreen(onSignedOut: widget.onSignedOut)
       else

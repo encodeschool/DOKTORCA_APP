@@ -5,9 +5,57 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/salomat-mark.png" />
     <title>Salomat | Family health</title>
+    <style>
+      #startup-loader {
+        position: fixed;
+        z-index: 10000;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #f2f5ef;
+        color: #173c35;
+        font-family: Inter, "Segoe UI", system-ui, sans-serif;
+        transition: opacity 220ms ease;
+      }
+      #startup-loader.is-leaving { opacity: 0; pointer-events: none; }
+      .startup-loader-content { display: grid; justify-items: center; gap: 7px; }
+      .startup-loader-mark { position: relative; display: grid; width: 112px; height: 112px; place-items: center; margin-bottom: 4px; }
+      .startup-loader-mark::before,
+      .startup-loader-mark::after {
+        position: absolute;
+        inset: 12px;
+        border: 1px solid #0c8176;
+        border-radius: 50%;
+        content: "";
+        animation: startup-pulse 1.8s ease-out infinite;
+      }
+      .startup-loader-mark::after { animation-delay: 900ms; }
+      .startup-loader-mark img { z-index: 1; width: 64px; height: 64px; border-radius: 19px; box-shadow: 0 7px 20px #173c3526; }
+      .startup-loader-name { font-size: 19px; font-weight: 750; letter-spacing: -0.04em; }
+      .startup-loader-message { color: #60756f; font-size: 13px; }
+      @keyframes startup-pulse {
+        0% { opacity: 0.48; transform: scale(0.7); }
+        100% { opacity: 0; transform: scale(1.38); }
+      }
+      @media (prefers-color-scheme: dark) {
+        #startup-loader { background: #101b19; color: #e8f1e9; }
+        .startup-loader-message { color: #a3b8ad; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .startup-loader-mark::before, .startup-loader-mark::after { animation: none; }
+        #startup-loader, #startup-loader.is-leaving { transition: none; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="startup-loader" role="status" aria-label="Loading Salomat">
+      <div class="startup-loader-content">
+        <div class="startup-loader-mark"><img src="/salomat-mark.png" alt="" /></div>
+        <span class="startup-loader-name">Salomat</span>
+        <span class="startup-loader-message">Preparing your care space</span>
+      </div>
+    </div>
+    <div id="root" aria-hidden="true" inert></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

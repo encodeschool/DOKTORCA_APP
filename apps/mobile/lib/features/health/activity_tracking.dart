@@ -52,6 +52,12 @@ class ActivitySnapshot {
   double? get todayAveragePulse => days.isEmpty ? null : days.last.averagePulse;
 }
 
+enum ActivityConnectResult {
+  connected,
+  permissionDenied,
+  healthConnectUnavailable,
+}
+
 class StepGoalPlanner {
   const StepGoalPlanner._();
 
@@ -114,18 +120,27 @@ class ActivityTrackingService {
     _configured = true;
   }
 
-  Future<bool> connect() async {
+  Future<bool> isHealthConnectAvailable() => _health.isHealthConnectAvailable();
+
+  Future<void> installHealthConnect() => _health.installHealthConnect();
+
+  Future<ActivityConnectResult> connect() async {
+    if (!await isHealthConnectAvailable()) {
+      return ActivityConnectResult.healthConnectUnavailable;
+    }
     await _configure();
     if (Platform.isAndroid) {
       final activityStatus = await Permission.activityRecognition.request();
-      if (!activityStatus.isGranted) return false;
+      if (!activityStatus.isGranted) {
+        return ActivityConnectResult.permissionDenied;
+      }
     }
 
     final stepsGranted = await _health.requestAuthorization(
       [HealthDataType.STEPS],
       permissions: [HealthDataAccess.READ],
     );
-    if (!stepsGranted) return false;
+    if (!stepsGranted) return ActivityConnectResult.permissionDenied;
 
     final pulseGranted = await _health.requestAuthorization(
       [HealthDataType.HEART_RATE],
@@ -137,7 +152,7 @@ class ActivityTrackingService {
     if (Platform.isIOS) {
       await HomeWidget.setAppGroupId(activityWidgetGroup);
     }
-    return true;
+    return ActivityConnectResult.connected;
   }
 
   Future<ActivitySnapshot?> load() async {

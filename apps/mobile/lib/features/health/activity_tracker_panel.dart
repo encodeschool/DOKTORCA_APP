@@ -28,6 +28,7 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
   ActivitySnapshot? _snapshot;
   bool _loading = true;
   bool _connecting = false;
+  bool _healthConnectUnavailable = false;
   String? _error;
 
   @override
@@ -64,10 +65,31 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
       _error = null;
     });
     try {
+      final healthConnectAvailable = await _tracker.isHealthConnectAvailable();
+      if (!mounted) return;
+      if (!healthConnectAvailable) {
+        setState(() {
+          _healthConnectUnavailable = true;
+          _snapshot = null;
+          _error = null;
+          _loading = false;
+        });
+        return;
+      }
+
       final snapshot = await _tracker.load();
       if (!mounted) return;
       setState(() {
+        _healthConnectUnavailable = false;
         _snapshot = snapshot;
+        _loading = false;
+      });
+    } on UnsupportedError {
+      if (!mounted) return;
+      setState(() {
+        _healthConnectUnavailable = true;
+        _snapshot = null;
+        _error = null;
         _loading = false;
       });
     } catch (error) {
@@ -85,9 +107,16 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
       _error = null;
     });
     try {
-      final connected = await _tracker.connect();
+      final result = await _tracker.connect();
       if (!mounted) return;
-      if (!connected) {
+      if (result == ActivityConnectResult.healthConnectUnavailable) {
+        setState(() {
+          _connecting = false;
+          _healthConnectUnavailable = true;
+        });
+        return;
+      }
+      if (result == ActivityConnectResult.permissionDenied) {
         setState(() {
           _connecting = false;
           _error = Strings.t('activityPermissionDenied');
@@ -96,12 +125,28 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
       }
       setState(() => _connecting = false);
       await _refresh();
+    } on UnsupportedError {
+      if (!mounted) return;
+      setState(() {
+        _connecting = false;
+        _healthConnectUnavailable = true;
+      });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _connecting = false;
         _error = error.toString();
       });
+    }
+  }
+
+  Future<void> _installHealthConnect() async {
+    setState(() => _error = null);
+    try {
+      await _tracker.installHealthConnect();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.toString());
     }
   }
 
@@ -135,10 +180,15 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(Strings.t('movementTitle'), style: theme.textTheme.titleLarge),
+              Text(Strings.t('movementTitle'),
+                  style: theme.textTheme.titleLarge),
               const SizedBox(height: 6),
               Text(
-                Strings.t('activityConnectIntro'),
+                Strings.t(
+                  _healthConnectUnavailable
+                      ? 'activityHealthConnectUnavailable'
+                      : 'activityConnectIntro',
+                ),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -148,17 +198,35 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
                 Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
               ],
               const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: _connecting ? null : _connect,
-                icon: _connecting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.favorite_outline),
-                label: Text(Strings.t('activityConnect')),
-              ),
+              if (_healthConnectUnavailable)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: _installHealthConnect,
+                      icon: const Icon(Icons.download_outlined),
+                      label: Text(Strings.t('activityInstallHealthConnect')),
+                    ),
+                    TextButton(
+                      onPressed: _loading ? null : _refresh,
+                      child: Text(Strings.t('activityCheckAgain')),
+                    ),
+                  ],
+                )
+              else
+                FilledButton.icon(
+                  onPressed: _connecting ? null : _connect,
+                  icon: _connecting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.favorite_outline),
+                  label: Text(Strings.t('activityConnect')),
+                ),
             ],
           ),
         ),
@@ -168,8 +236,7 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
     final goal = StepGoalPlanner.goalFromDailyAverage(snapshot.averageSteps);
     final progress = goal == 0 ? 0.0 : snapshot.todaySteps / goal;
     final roadmap = StepGoalPlanner.fourWeekTargets(snapshot.averageSteps);
-    final bmi =
-        StepGoalPlanner.bodyMassIndex(widget.heightCm, widget.weightKg);
+    final bmi = StepGoalPlanner.bodyMassIndex(widget.heightCm, widget.weightKg);
     final height = widget.heightCm;
     final stepDistance = StepGoalPlanner.estimatedDistanceKm(goal, height);
     final visibleDays = snapshot.days.skip(
@@ -296,7 +363,8 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
                         '{count}',
                         _formatSteps(goal - snapshot.todaySteps),
                       ),
-                style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+                style:
+                    theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
               ),
             ],
           ),
@@ -395,7 +463,8 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(Strings.t('latestPulse'), style: theme.textTheme.titleSmall),
+                      Text(Strings.t('latestPulse'),
+                          style: theme.textTheme.titleSmall),
                       const SizedBox(height: 3),
                       Text(
                         snapshot.latestPulse == null
@@ -569,6 +638,8 @@ class _DayStepBar extends StatelessWidget {
 
   bool _isToday(DateTime date) {
     final now = DateTime.now();
-    return date.year == now.year && date.month == now.month && date.day == now.day;
+    return date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
   }
 }

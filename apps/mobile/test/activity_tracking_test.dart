@@ -1,7 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:health/health.dart';
 import 'package:salomat/features/health/activity_tracking.dart';
 
 void main() {
+  test('offers installation when Health Connect is unavailable', () async {
+    final health = _UnavailableHealth();
+    final tracking = ActivityTrackingService(health: health);
+
+    expect(await tracking.connect(),
+        ActivityConnectResult.healthConnectUnavailable);
+    expect(health.configureRequested, isFalse);
+
+    await tracking.installHealthConnect();
+    expect(health.installRequested, isTrue);
+  });
+
   group('StepGoalPlanner', () {
     test('uses a gentle default when no baseline is available', () {
       expect(StepGoalPlanner.goalFromDailyAverage(0), 4000);
@@ -39,4 +52,25 @@ void main() {
       expect(StepGoalPlanner.estimatedDistanceKm(10000, null), isNull);
     });
   });
+}
+
+class _UnavailableHealth implements Health {
+  bool configureRequested = false;
+  bool installRequested = false;
+
+  @override
+  Future<void> configure() async {
+    configureRequested = true;
+  }
+
+  @override
+  Future<bool> isHealthConnectAvailable() async => false;
+
+  @override
+  Future<void> installHealthConnect() async {
+    installRequested = true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

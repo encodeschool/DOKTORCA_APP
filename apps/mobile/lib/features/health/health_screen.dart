@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
 import '../../localization/strings.dart';
@@ -27,7 +29,10 @@ class _WearableSeriesResult {
 
 /// Health tab: Health Journey, growth charts, measurements and vaccination passport per family member.
 class HealthScreen extends StatefulWidget {
-  const HealthScreen({super.key});
+  const HealthScreen({super.key, required this.isVisible});
+
+  final bool isVisible;
+
   @override
   State<HealthScreen> createState() => _HealthScreenState();
 }
@@ -47,10 +52,6 @@ class _HealthScreenState extends State<HealthScreen> {
         'selfGrowth': null,
         'vaccines': <dynamic>[],
         'journey': <dynamic>[],
-        'wearableHeartRate': <dynamic>[],
-        'wearableSteps': <dynamic>[],
-        'wearableHeartRateError': null,
-        'wearableStepsError': null,
       };
     }
     if (_memberId == null ||
@@ -71,10 +72,6 @@ class _HealthScreenState extends State<HealthScreen> {
         : selfMember['id'] == memberId
             ? growth
             : await _api.get('/family/${selfMember['id']}/growth');
-    final wearableSeries = await Future.wait([
-      _loadWearableSeries(memberId, 'HEART_RATE'),
-      _loadWearableSeries(memberId, 'STEP_COUNT'),
-    ]);
     final vaccines = await _api.get('/family/$memberId/vaccinations');
     final journey = await _api.get('/journey');
     return {
@@ -83,35 +80,8 @@ class _HealthScreenState extends State<HealthScreen> {
       'selfGrowth': selfGrowth,
       'vaccines': vaccines,
       'journey': journey,
-      'wearableHeartRate': wearableSeries[0].readings,
-      'wearableSteps': wearableSeries[1].readings,
-      'wearableHeartRateError': wearableSeries[0].error,
-      'wearableStepsError': wearableSeries[1].error,
     };
   }
-
-  Future<_WearableSeriesResult> _loadWearableSeries(
-      String memberId, String type) async {
-    try {
-      final readings = await _api.get(
-        '/family/$memberId/measurements',
-        query: {'type': type},
-      );
-      return _WearableSeriesResult(readings: _simulatorReadings(readings));
-    } on ApiException catch (error) {
-      return _WearableSeriesResult(
-        readings: const [],
-        error: error.message,
-      );
-    }
-  }
-
-  List<Map<String, dynamic>> _simulatorReadings(dynamic readings) =>
-      (readings as List)
-          .whereType<Map>()
-          .where((point) => point['source'] == 'WOKWI_SIMULATION')
-          .map((point) => Map<String, dynamic>.from(point))
-          .toList();
 
   void _reload() {
     if (!mounted) return;
@@ -298,11 +268,8 @@ class _HealthScreenState extends State<HealthScreen> {
             ),
             const SizedBox(height: 12),
             _WearableReadings(
-              heartRate: data['wearableHeartRate'] as List,
-              steps: data['wearableSteps'] as List,
-              heartRateError: data['wearableHeartRateError'] as String?,
-              stepsError: data['wearableStepsError'] as String?,
-              onRefresh: _reload,
+              memberId: _memberId!,
+              isVisible: widget.isVisible,
             ),
             const SizedBox(height: 12),
             GlassSurface(
@@ -398,28 +365,143 @@ class _HealthScreenState extends State<HealthScreen> {
   }
 }
 
-class _WearableReadings extends StatelessWidget {
+class _WearableReadings extends StatefulWidget {
   const _WearableReadings({
-    required this.heartRate,
-    required this.steps,
-    required this.heartRateError,
-    required this.stepsError,
-    required this.onRefresh,
+    required this.memberId,
+    required this.isVisible,
   });
 
-  final List heartRate;
-  final List steps;
-  final String? heartRateError;
-  final String? stepsError;
-  final VoidCallback onRefresh;
+  final String memberId;
+  final bool isVisible;
+
+  @override
+  State<_WearableReadings> createState() => _WearableReadingsState();
+}
+
+class _WearableReadingsState extends State<_WearableReadings>
+    with WidgetsBindingObserver {
+  final ApiClient _api = ApiClient.instance;
+  List<Map<String, dynamic>> _heartRate = const [];
+  List<Map<String, dynamic>> _steps = const [];
+  String? _heartRateError;
+  String? _stepsError;
+  Timer? _pollTimer;
+  bool _loading = false;
+  bool _appResumed = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.isVisible) {
+      unawaited(_refresh());
+      _startPolling();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _WearableReadings oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isVisible != widget.isVisible) {
+      if (widget.isVisible && _appResumed) {
+        unawaited(_refresh());
+        _startPolling();
+      } else {
+        _stopPolling();
+      }
+    }
+    if (oldWidget.memberId != widget.memberId) {
+      setState(() {
+        _heartRate = const [];
+        _steps = const [];
+        _heartRateError = null;
+        _stepsError = null;
+      });
+      if (widget.isVisible && _appResumed) unawaited(_refresh());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appResumed = state == AppLifecycleState.resumed;
+    if (_appResumed && widget.isVisible) {
+      unawaited(_refresh());
+      _startPolling();
+    } else {
+      _stopPolling();
+    }
+  }
+
+  void _stopPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+  }
+
+  void _startPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => unawaited(_refresh()),
+    );
+  }
+
+  Future<void> _refresh() async {
+    if (_loading) return;
+    _loading = true;
+    final memberId = widget.memberId;
+    try {
+      final readings = await Future.wait([
+        _loadSeries(memberId, 'HEART_RATE'),
+        _loadSeries(memberId, 'STEP_COUNT'),
+      ]);
+      if (!mounted || memberId != widget.memberId) return;
+      setState(() {
+        _heartRate = readings[0].readings;
+        _steps = readings[1].readings;
+        _heartRateError = readings[0].error;
+        _stepsError = readings[1].error;
+      });
+    } finally {
+      _loading = false;
+      if (mounted && memberId != widget.memberId) unawaited(_refresh());
+    }
+  }
+
+  Future<_WearableSeriesResult> _loadSeries(
+      String memberId, String type) async {
+    try {
+      final readings = await _api.get(
+        '/family/$memberId/measurements',
+        query: {'type': type},
+      );
+      final simulatorReadings = (readings as List)
+          .whereType<Map>()
+          .where((point) => point['source'] == 'WOKWI_SIMULATION')
+          .map((point) => Map<String, dynamic>.from(point))
+          .toList();
+      return _WearableSeriesResult(readings: simulatorReadings);
+    } on ApiException catch (error) {
+      return _WearableSeriesResult(
+        readings: const [],
+        error: error.message,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pollTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
-    final latestHeartRate = heartRate.isEmpty ? null : heartRate.last as Map;
-    final latestSteps = steps.isEmpty ? null : steps.last as Map;
-    final errors = {heartRateError, stepsError}
+    final latestHeartRate = _heartRate.isEmpty ? null : _heartRate.last;
+    final latestSteps = _steps.isEmpty ? null : _steps.last;
+    final errors = {_heartRateError, _stepsError}
         .whereType<String>()
         .where((error) => error.isNotEmpty);
 
@@ -436,7 +518,7 @@ class _WearableReadings extends StatelessWidget {
               ),
               IconButton(
                 tooltip: Strings.t('activityRefresh'),
-                onPressed: onRefresh,
+                onPressed: _loading ? null : _refresh,
                 icon: const Icon(Icons.refresh_rounded),
               ),
             ],

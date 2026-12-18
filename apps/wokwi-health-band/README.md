@@ -39,18 +39,25 @@ For a local test:
 
 1. Start the backend on port `8080`, and sign into the mobile app using a
    development account.
-2. Copy `include/secrets.example.h` to `include/secrets.h`.
-3. Fill in a current access token and the UUID of the family member who owns
-   the simulated readings. The local `secrets.h` is ignored by Git.
+2. Run `scripts/configure-local.ps1` and sign in with the development account
+   that owns the test family. The helper gets a fresh access token and writes
+   the local, Git-ignored `include/secrets.h`.
+3. If the account has several family profiles, choose which one should receive
+   readings; the helper defaults to the account's `SELF` profile.
 4. Enable the **Wokwi Private IoT Gateway** in the Wokwi VS Code extension.
    This is required for the simulated ESP32 to reach
    `host.wokwi.internal:8080`. Do not send access tokens through Wokwi's public
    gateway.
-5. Rebuild and restart the simulation. The device uploads readings once a
-   minute; holding SOS uploads a fresh sample and performs the doctor lookup.
+5. Rebuild and restart the simulation. Sensor readings upload about once a
+   minute; each **Step test** press immediately uploads the updated cumulative
+   step count. While the mobile app's Health screen is open, it checks for new
+   band readings automatically every few seconds. Holding SOS uploads a fresh
+   sample and performs the doctor lookup.
 
-Access tokens expire. If uploads return HTTP 401, replace the local token with
-a fresh development-session token. Never use a production account or token.
+The token belongs to the signed-in account; the selected profile ID determines
+whose history receives measurements. Rerun the helper when switching accounts
+or profiles and rebuild/restart the simulator. Tokens expire, so rerun it after
+HTTP 401 as well. Never use a production account or token.
 
 The current app/backend has no wearable SOS event or push-notification endpoint.
 The three-second interaction therefore demonstrates an on-device alarm and

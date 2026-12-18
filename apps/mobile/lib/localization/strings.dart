@@ -8,6 +8,7 @@ class Strings {
   static const _values = <String, Map<String, String>>{
     'en': {
       'home': 'Home',
+      'startupLoading': 'Preparing your care space...',
       'doctors': 'Doctors',
       'appointments': 'Appointments',
       'health': 'Health',
@@ -143,7 +144,11 @@ class Strings {
       'activityLoading': 'Checking your activity...',
       'activityConnectIntro':
           'Connect Apple Health or Health Connect to read steps and recorded pulse. You choose what to share.',
+      'activityHealthConnectUnavailable':
+          'Google Health Connect is not available on this device. Install or update it to sync steps and pulse; you can still enter health measurements manually.',
       'activityConnect': 'Connect health data',
+      'activityInstallHealthConnect': 'Install Health Connect',
+      'activityCheckAgain': 'Check again',
       'activityPermissionDenied':
           'Step access was not granted. You can enable it in your health settings.',
       'activityDeviceOnly': 'Activity recorded on this device',
@@ -159,7 +164,7 @@ class Strings {
       'pulseNoData': 'No reading yet. A watch or sensor may be needed.',
       'wearableReadings': 'Wearable readings',
       'wearableReadingsHint':
-          'Latest measurements saved from your band or simulator.',
+          'New band readings appear automatically while this screen is open.',
       'wearableNoData': 'No data',
       'wearableSteps': 'Band step count',
       'bpm': 'bpm',
@@ -233,6 +238,7 @@ class Strings {
     },
     'ru': {
       'home': 'Главная',
+      'startupLoading': 'Подготавливаем ваше пространство заботы...',
       'doctors': 'Врачи',
       'appointments': 'Записи',
       'health': 'Здоровье',
@@ -370,7 +376,11 @@ class Strings {
       'activityLoading': 'Проверяем активность...',
       'activityConnectIntro':
           'Подключите Apple Health или Health Connect, чтобы читать шаги и записанный пульс. Вы сами выбираете, чем поделиться.',
+      'activityHealthConnectUnavailable':
+          'Google Health Connect недоступен на этом устройстве. Установите или обновите его для синхронизации шагов и пульса. Показатели можно вводить вручную.',
       'activityConnect': 'Подключить данные здоровья',
+      'activityInstallHealthConnect': 'Установить Health Connect',
+      'activityCheckAgain': 'Проверить ещё раз',
       'activityPermissionDenied':
           'Доступ к шагам не предоставлен. Его можно включить в настройках здоровья.',
       'activityDeviceOnly': 'Активность, записанная на этом устройстве',
@@ -386,7 +396,7 @@ class Strings {
       'pulseNoData': 'Пока нет данных. Может понадобиться часы или датчик.',
       'wearableReadings': 'Данные браслета',
       'wearableReadingsHint':
-          'Последние измерения, сохранённые браслетом или симулятором.',
+          'Новые данные браслета появляются автоматически, пока открыт этот экран.',
       'wearableNoData': 'Нет данных',
       'wearableSteps': 'Шаги с браслета',
       'bpm': 'уд/мин',
@@ -460,6 +470,7 @@ class Strings {
     },
     'uz': {
       'home': 'Bosh sahifa',
+      'startupLoading': 'Salomat tayyorlanmoqda...',
       'doctors': 'Shifokorlar',
       'appointments': 'Qabullar',
       'health': 'Salomatlik',
@@ -597,7 +608,11 @@ class Strings {
       'activityLoading': 'Faollik tekshirilmoqda...',
       'activityConnectIntro':
           'Qadamlar va yozilgan puls ma’lumotlarini o‘qish uchun Apple Health yoki Health Connect’ni ulang. Qaysi ma’lumotni ulashishni o‘zingiz tanlaysiz.',
+      'activityHealthConnectUnavailable':
+          'Bu qurilmada Google Health Connect mavjud emas. Qadamlar va pulsni sinxronlash uchun uni o‘rnating yoki yangilang. Ko‘rsatkichlarni qo‘lda kiritish mumkin.',
       'activityConnect': 'Salomatlik ma’lumotlarini ulash',
+      'activityInstallHealthConnect': 'Health Connect’ni o‘rnatish',
+      'activityCheckAgain': 'Qayta tekshirish',
       'activityPermissionDenied':
           'Qadamlarni o‘qishga ruxsat berilmadi. Ruxsatni salomatlik sozlamalarida yoqishingiz mumkin.',
       'activityDeviceOnly': 'Ushbu qurilmada yozilgan faollik',
@@ -614,7 +629,7 @@ class Strings {
           'Hozircha o‘lchov yo‘q. Soat yoki sensor kerak bo‘lishi mumkin.',
       'wearableReadings': 'Bilaguzuk o‘lchovlari',
       'wearableReadingsHint':
-          'Bilaguzuk yoki simulyatordan saqlangan so‘nggi o‘lchovlar.',
+          'Ushbu ekran ochiq turganda yangi bilaguzuk ma’lumotlari avtomatik ko‘rinadi.',
       'wearableNoData': 'Ma’lumot yo‘q',
       'wearableSteps': 'Bilaguzuk qadamlari',
       'bpm': 'ur/min',

@@ -191,6 +191,17 @@ function Layout() {
 }
 
 export default function App() {
+  useEffect(() => {
+    const root = document.getElementById("root");
+    const loader = document.getElementById("startup-loader");
+    root?.removeAttribute("aria-hidden");
+    root?.removeAttribute("inert");
+    if (!loader) return;
+    loader.classList.add("is-leaving");
+    const timeout = window.setTimeout(() => loader.remove(), 220);
+    return () => window.clearTimeout(timeout);
+  }, []);
+
   return (
     <I18nProvider>
       <Layout />

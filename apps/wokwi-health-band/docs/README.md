@@ -105,8 +105,9 @@ From `apps/wokwi-health-band`, run the included PowerShell helper:
 ```
 
 It prompts for the development account email and password, signs in to the
-local API, finds that account's `SELF` family profile, and writes
-`include/secrets.h` with the Wokwi gateway URL. It does not print the token.
+local API, and writes `include/secrets.h` with a fresh token and the Wokwi
+gateway URL. If the account has multiple family profiles, choose one from the
+local list; `SELF` is the default. The token is not printed.
 For a non-default local API port, pass `-ApiBaseUrl`; for example:
 
 ```powershell
@@ -120,10 +121,12 @@ the machine-wide execution policy:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\configure-local.ps1
 ```
 
-`include/secrets.h` is ignored by Git. It contains a short-lived access token;
-rerun the helper after an HTTP 401 or when the token expires. Never commit or
-share this file, screenshots of it, or firmware built with it: the token is
-compiled into the local firmware image.
+`include/secrets.h` is ignored by Git. The access token identifies the signed-in
+account, and the selected profile ID chooses whose health history receives
+measurements. Rerun the helper and rebuild/restart Wokwi when switching accounts
+or family profiles, or after an HTTP 401/token expiry. Never commit or share
+this file, screenshots of it, or firmware built with it: the token is compiled
+into the local firmware image.
 
 The checked-in [`secrets.example.h`](../include/secrets.example.h) is a blank
 template. The helper is for local development only and intentionally does not
@@ -152,19 +155,22 @@ fail. Do not route a production token through a simulator or public gateway.
 
 - Turn the potentiometer to change the fallback BPM (approximately 45–150).
   Serial samples mark this source as `simulated`; it is not a measurement.
-- Press **Step test** once to increment the test counter, or move the MPU6050
-  model to exercise its threshold-based step detection.
+- Press **Step test** once to increment the test counter and immediately upload
+  the updated cumulative step count, or move the MPU6050 model to exercise its
+  threshold-based step detection.
 - Hold the red **SOS** button for three seconds. The ESP32 lights the LED,
   sounds the buzzer, uploads a fresh sample if credentials and Wi-Fi work, and
   requests nearby doctors using the fixed demo coordinates.
-- In the signed-in mobile app, open **Health**, select the same family member,
-  and refresh. The latest `HEART_RATE` and `STEP_COUNT` readings should have
-  source `WOKWI_SIMULATION`.
+- In the signed-in mobile app, open **Health** and select the same family
+  member. New readings appear automatically while the screen is open; each
+  **Step test** press should update the displayed count within a few seconds.
+  The latest `HEART_RATE` and `STEP_COUNT` readings should have source
+  `WOKWI_SIMULATION`.
 
-The firmware sends an initial zero step value at startup, then uploads pulse
-and (when nonzero) step readings about once a minute. Restarting Wokwi resets
-the in-memory step count. The current step total is not stored per calendar
-day and does not roll over at midnight.
+The firmware sends an initial zero step value at startup, uploads pulse and
+motion-detected steps about once a minute, and uploads button-driven test steps
+immediately. Restarting Wokwi resets the in-memory step count. The current
+step total is not stored per calendar day and does not roll over at midnight.
 
 ## What the SOS demo does—and does not do
 
@@ -252,7 +258,7 @@ minimum, plan and verify all of the following before a real-user release:
 | Wokwi cannot find firmware | Build from this project directory; check the artifact paths in `wokwi.toml` |
 | Wi-Fi/API unavailable in Wokwi | Enable Private IoT Gateway; confirm backend port 8080 is reachable and the URL is `host.wokwi.internal`, not `10.0.2.2` |
 | HTTP 401 from measurements | The short-lived token expired; rerun `configure-local.ps1`, rebuild, and restart the simulator |
-| Health page does not show readings | Confirm the app and firmware use the same account/family profile; select that member and refresh Health |
+| Health page does not show readings | Confirm the app and firmware use the same account/family profile; keep Health open and check for upload errors in the Wokwi serial monitor |
 | MAX30102 or MPU6050 is not detected | Check common GND, 3.3 V compatibility, SDA/SCL wiring, and module labels; the demo has simulated fallbacks |
 | SOS only sounds locally | Expected: server-side SOS dispatch and notifications are not implemented |
 

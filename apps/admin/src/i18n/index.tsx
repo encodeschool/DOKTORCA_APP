@@ -13,7 +13,9 @@ const I18nContext = createContext<{ lang: Lang; setLang: (l: Lang) => void; t: (
 
 /** Language can be switched at runtime; no reload needed. */
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLang] = useState<Lang>((localStorage.getItem("lang") as Lang) || "en");
+  const storedLang = localStorage.getItem("lang");
+  const initialLang: Lang = storedLang && storedLang in dictionaries ? storedLang as Lang : "uz";
+  const [lang, setLang] = useState<Lang>(initialLang);
   const change = (l: Lang) => { localStorage.setItem("lang", l); setLang(l); };
   const t = (k: Key) => dictionaries[lang][k] ?? k;
   return <I18nContext.Provider value={{ lang, setLang: change, t }}>{children}</I18nContext.Provider>;

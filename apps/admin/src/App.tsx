@@ -148,7 +148,7 @@ function Shell() {
             <label className="language-picker">
               <span className="visually-hidden">{t("language")}</span>
               <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} aria-label={t("language")}>
-                <option value="en">English</option><option value="ru">Русский</option><option value="uz">O'zbek</option>
+                <option value="en">English</option><option value="ru">Русский</option><option value="uz">Özbek</option>
               </select>
             </label>
             <button type="button" className="topbar-signout" onClick={signOut} aria-label={t("logout")}>

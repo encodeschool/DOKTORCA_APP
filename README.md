@@ -79,7 +79,7 @@ Production addresses:
 
    The workflow transfers source files with `rsync`; no Git checkout or GitHub deploy key is required on the VDS. If `encode` was just added to the Docker group, log out and back in as `encode` once before using Docker so the new group membership is active.
 
-4. Configure the GitHub Actions SSH secrets as described below, then push to `main` or run **Actions → CI and deploy → Run workflow** once. The first run copies the source to the VDS and creates `.env` from the production example, then stops so you can configure it. Connect to the VDS as `encode`, fill in the production secrets, and keep the file private:
+4. Configure the production environment once on the VDS. Create `/home/encode/doktorcha/.env` directly and keep it private:
 
    ```bash
    cd /home/encode/doktorcha
@@ -91,14 +91,12 @@ Production addresses:
 
    Generate the two random values before editing `.env` and paste them into their entries. Set a unique database password and your contact in `MAP_USER_AGENT`. Keep the storage encryption key backed up separately; losing it makes encrypted uploads unreadable. Keep the same key across deployments. Leave SMTP and SMS gateway values blank if those services are not configured.
 
-5. Set up an HTTP-only Nginx site so Certbot can answer its webroot challenge:
+5. Set up Nginx once on the VDS so Certbot can answer its webroot challenge:
 
    ```bash
    sudo install -d -m 755 /var/www/certbot
-   sudo cp deploy/nginx/doktorcha.bootstrap.conf /etc/nginx/sites-available/default
-   if [ ! -e /etc/nginx/sites-enabled/default ]; then
-     sudo ln -s /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
-   fi
+   sudoedit /etc/nginx/sites-available/default
+   sudo ln -sfn /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
    sudo nginx -t
    sudo systemctl reload nginx
    ```
@@ -120,18 +118,11 @@ Production addresses:
      -d www.api-doktorcha.encode.uz
    ```
 
-7. Configure the restricted sudo permission described in the GitHub Actions section below. Then rerun the workflow; it finds an unexpired certificate for each hostname under `/etc/letsencrypt/live` (one SAN certificate or separate certificates both work, regardless of Certbot certificate name), creates stable symlinks in `/home/encode/doktorcha/.deploy-certs`, replaces `/etc/nginx/sites-available/default` with the HTTPS reverse proxy, validates Compose, builds and starts the production stack, and checks the public endpoints. Certificate renewals continue to work because the symlinks point to Certbot's `live` paths. You can also start it manually:
-
-   The workflow replaces the `default` site file. Move any unrelated Nginx sites out of that file before deploying.
+7. Configure the HTTPS reverse proxy once in `/etc/nginx/sites-available/default`, preserving any unrelated server blocks you already maintain. Point the public hostnames to the local Docker ports:
 
    ```bash
    cd /home/encode/doktorcha
-   mkdir -p .deploy-certs
-   for domain in doktorcha.encode.uz www.doktorcha.encode.uz admin-doktorcha.encode.uz www.admin-doktorcha.encode.uz api-doktorcha.encode.uz www.api-doktorcha.encode.uz; do
-     ln -sfn /etc/letsencrypt/live/doktorcha.encode.uz/fullchain.pem ".deploy-certs/$domain.fullchain.pem"
-     ln -sfn /etc/letsencrypt/live/doktorcha.encode.uz/privkey.pem ".deploy-certs/$domain.privkey.pem"
-   done
-   sudo cp deploy/nginx/doktorcha.conf /etc/nginx/sites-available/default
+   sudoedit /etc/nginx/sites-available/default
    sudo nginx -t
    sudo systemctl reload nginx
    docker compose -f docker-compose.prod.yml up -d --build
@@ -142,7 +133,7 @@ Production addresses:
 
 ### Automatic deployment with GitHub Actions
 
-`.github/workflows/ci-cd.yml` runs backend tests plus admin/website type checks and production builds for pull requests and pushes to `main`. A successful push to `main` then transfers the tested source to `/home/encode/doktorcha` with `rsync` (preserving the server's `.env`), reloads Nginx config, and rebuilds/restarts the production Compose stack. It does not need a Git checkout or GitHub deploy key on the VDS.
+`.github/workflows/ci-cd.yml` runs backend tests plus admin/website type checks and production builds for pull requests and pushes to `main`. A successful push to `main` transfers the tested source to `/home/encode/doktorcha` with `rsync`, preserving the server's `.env`. It validates Compose, rebuilds/restarts the production stack, and checks the public endpoints. It does not modify `/etc/nginx`, create certificates, or use a Git checkout or deploy key on the VDS. The existing Nginx and TLS configuration is never replaced.
 
 For SSH access from Actions, generate a separate key pair on a trusted workstation (no passphrase, because Actions uses it non-interactively), add its public key to `/home/encode/.ssh/authorized_keys` on the VDS, and save its private key in GitHub:
 
@@ -165,11 +156,7 @@ For `VDS_SSH_PRIVATE_KEY`, paste the contents of the private key file created ab
 
 The workflow checks required secrets and scans the SSH host key before connecting. If Actions reports `ssh: usage:`, verify `VDS_HOST` and `VDS_USER` are both set and that `VDS_HOST` contains only the IP/hostname.
 
-The VDS user needs access to `/home/encode/doktorcha` and Docker (membership in the `docker` group). To grant only the Nginx operations used by the workflow without password prompts, install this sudoers rule with `sudo visudo -f /etc/sudoers.d/doktorcha-deploy`:
-
-```sudoers
-encode ALL=(root) NOPASSWD: /usr/bin/cp /home/encode/doktorcha/deploy/nginx/doktorcha.conf /etc/nginx/sites-available/default, /usr/sbin/nginx -t, /usr/bin/systemctl reload nginx
-```
+The VDS user needs access to `/home/encode/doktorcha` and Docker (membership in the `docker` group). The workflow does not require sudo permissions for Nginx or certificate management.
 
 ### Certificate renewal
 

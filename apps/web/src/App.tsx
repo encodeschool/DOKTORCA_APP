@@ -148,7 +148,7 @@ function Layout() {
                 <select value={lang} onChange={(event) => setLang(event.target.value as Lang)} aria-label={t("language")}>
                   <option value="en">English</option>
                   <option value="ru">Русский</option>
-                  <option value="uz">O'zbek</option>
+                  <option value="uz">Özbek</option>
                 </select>
               </label>
               {loggedIn ? (

@@ -1,18 +1,25 @@
 <!doctype html>
-<html lang="en">
+<html lang="uz">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="/salomat-mark.png" />
-    <meta name="description" content="Find doctors, manage appointments, and keep your family's health records together with Salomat." />
+    <meta name="description" content="Shifokorlarni toping, qabullarni boshqaring va oilangiz salomatlik yozuvlarini Salomat bilan bir joyda saqlang." />
     <meta name="theme-color" content="#173c35" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Salomat" />
-    <meta property="og:title" content="Salomat | Family health, connected" />
-    <meta property="og:description" content="Find doctors, manage appointments, and keep your family's health records together with Salomat." />
+    <meta property="og:title" content="Salomat | Oila salomatligi bir joyda" />
+    <meta property="og:description" content="Shifokorlarni toping, qabullarni boshqaring va oilangiz salomatlik yozuvlarini bir joyda saqlang." />
     <meta property="og:image" content="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=1200&q=85" />
     <meta name="twitter:card" content="summary_large_image" />
-    <title>Salomat | Family health, connected</title>
+    <title>Salomat | Oila salomatligi bir joyda</title>
+    <script>
+      (() => {
+        const stored = localStorage.getItem("lang");
+        const lang = ["uz", "ru", "en"].includes(stored) ? stored : "uz";
+        document.documentElement.lang = lang;
+      })();
+    </script>
     <style>
       #startup-loader {
         position: fixed;
@@ -56,14 +63,29 @@
     </style>
   </head>
   <body>
-    <div id="startup-loader" role="status" aria-label="Loading Salomat">
+    <div id="startup-loader" role="status" aria-label="Salomat yuklanmoqda">
       <div class="startup-loader-content">
         <div class="startup-loader-mark"><img src="/salomat-mark.png" alt="" /></div>
         <span class="startup-loader-name">Salomat</span>
-        <span class="startup-loader-message">Preparing your care space</span>
+        <span class="startup-loader-message">Salomat tayyorlanmoqda...</span>
       </div>
     </div>
     <div id="root" aria-hidden="true" inert></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      (() => {
+        const lang = document.documentElement.lang;
+        const messages = {
+          uz: ["Salomat tayyorlanmoqda...", "Salomat yuklanmoqda"],
+          ru: ["Подготавливаем ваше пространство заботы...", "Загрузка Salomat"],
+          en: ["Preparing your care space", "Loading Salomat"]
+        };
+        const [message, label] = messages[lang] || messages.uz;
+        const loader = document.getElementById("startup-loader");
+        const text = document.querySelector(".startup-loader-message");
+        if (loader) loader.setAttribute("aria-label", label);
+        if (text) text.textContent = message;
+      })();
+    </script>
   </body>
 </html>

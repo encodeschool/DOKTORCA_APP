@@ -347,7 +347,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         items: const [
                           DropdownMenuItem(value: 'en', child: Text('English')),
                           DropdownMenuItem(value: 'ru', child: Text('Русский')),
-                          DropdownMenuItem(value: 'uz', child: Text("O'zbek")),
+                          DropdownMenuItem(value: 'uz', child: Text('Özbek')),
                         ],
                         onChanged: (v) => Strings.language.value = v!,
                       ),

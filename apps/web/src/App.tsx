@@ -55,6 +55,7 @@ function Layout() {
   const location = useLocation();
   const isAuthPage = location.pathname === "/login";
   const isMapPage = location.pathname === "/doctors";
+  const isPublicLanding = location.pathname === "/" && !session.isLoggedIn();
   const [loggedIn, setLoggedIn] = useState(session.isLoggedIn);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationCountError, setNotificationCountError] = useState(false);
@@ -107,61 +108,63 @@ function Layout() {
     <>
       {!isAuthPage && (
         <header className="top">
-          <NavLink to="/" className="brand" aria-label={t("brand")}>
-            <img className="brand-logo" src="/salomat-mark.png" alt="" />
-            <span className="brand-name">{t("brand")}</span>
-          </NavLink>
-          <nav className="site-nav" aria-label={t("mainNavigation")}>
-            {navItems.map((item) => (
-              <NavLink to={item.to} end={item.to === "/"} key={item.to}>
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="site-tools">
-            {loggedIn && (
-              <NavLink to="/profile" className="site-profile-link" aria-label={t("profile")} title={t("profile")}>
-                <Icon name="profile" /><span>{t("profile")}</span>
-              </NavLink>
-            )}
-            {loggedIn && (
-              <NavLink
-                to="/notifications"
-                className={`site-notifications${unreadCount > 0 ? " has-unread" : ""}${notificationCountError ? " has-error" : ""}`}
-                aria-label={notificationCountError
-                  ? `${t("notifications")}. ${t("notificationCountUnavailable")}`
-                  : unreadCount > 0 ? `${t("notifications")}: ${unreadCount} ${t("unread")}` : t("notifications")}
-                title={notificationCountError ? t("notificationCountUnavailable") : t("notifications")}
-              >
-                <Icon name="notifications" />
-                {unreadCount > 0 && (
-                  <span className="site-notification-badge" aria-hidden="true">
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </span>
-                )}
-              </NavLink>
-            )}
-            <label className="language-picker">
-              <span className="visually-hidden">{t("language")}</span>
-              <select value={lang} onChange={(event) => setLang(event.target.value as Lang)} aria-label={t("language")}>
-                <option value="en">English</option>
-                <option value="ru">Русский</option>
-                <option value="uz">O'zbek</option>
-              </select>
-            </label>
-            {loggedIn ? (
-              <NavLink to="/" className="site-auth-link" onClick={() => session.clear()} aria-label={t("logout")}>
-                <Icon name="account" /><span>{t("logout")}</span>
-              </NavLink>
-            ) : (
-              <NavLink to="/login" className="site-auth-link" aria-label={t("login")}>
-                <Icon name="account" /><span>{t("login")}</span>
-              </NavLink>
-            )}
+          <div className="inner-box">
+            <NavLink to="/" className="brand" aria-label={t("brand")}>
+              <img className="brand-logo" src="/salomat-mark.png" alt="" />
+              <span className="brand-name">{t("brand")}</span>
+            </NavLink>
+            <nav className="site-nav" aria-label={t("mainNavigation")}>
+              {navItems.map((item) => (
+                <NavLink to={item.to} end={item.to === "/"} key={item.to}>
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="site-tools">
+              {loggedIn && (
+                <NavLink to="/profile" className="site-profile-link" aria-label={t("profile")} title={t("profile")}>
+                  <Icon name="profile" /><span>{t("profile")}</span>
+                </NavLink>
+              )}
+              {loggedIn && (
+                <NavLink
+                  to="/notifications"
+                  className={`site-notifications${unreadCount > 0 ? " has-unread" : ""}${notificationCountError ? " has-error" : ""}`}
+                  aria-label={notificationCountError
+                    ? `${t("notifications")}. ${t("notificationCountUnavailable")}`
+                    : unreadCount > 0 ? `${t("notifications")}: ${unreadCount} ${t("unread")}` : t("notifications")}
+                  title={notificationCountError ? t("notificationCountUnavailable") : t("notifications")}
+                >
+                  <Icon name="notifications" />
+                  {unreadCount > 0 && (
+                    <span className="site-notification-badge" aria-hidden="true">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </NavLink>
+              )}
+              <label className="language-picker">
+                <span className="visually-hidden">{t("language")}</span>
+                <select value={lang} onChange={(event) => setLang(event.target.value as Lang)} aria-label={t("language")}>
+                  <option value="en">English</option>
+                  <option value="ru">Русский</option>
+                  <option value="uz">O'zbek</option>
+                </select>
+              </label>
+              {loggedIn ? (
+                <NavLink to="/" className="site-auth-link" onClick={() => session.clear()} aria-label={t("logout")}>
+                  <Icon name="account" /><span>{t("logout")}</span>
+                </NavLink>
+              ) : (
+                <NavLink to="/login" className="site-auth-link" aria-label={t("login")}>
+                  <Icon name="account" /><span>{t("login")}</span>
+                </NavLink>
+              )}
+            </div>
           </div>
         </header>
       )}
-      <main className={isAuthPage ? "auth-main" : isMapPage ? "doctor-map-main" : undefined}>
+      <main className={isAuthPage ? "auth-main" : isMapPage ? "doctor-map-main" : isPublicLanding ? "landing-main" : undefined}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/doctors" element={<DoctorsPage />} />
@@ -176,7 +179,7 @@ function Layout() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      {!isAuthPage && (
+      {!isAuthPage && !isPublicLanding && (
         <nav className={`site-bottom-nav${loggedIn ? "" : " site-bottom-nav-guest"}`} aria-label={t("mainNavigation")}>
           {navItems.map((item) => (
             <NavLink to={item.to} end={item.to === "/"} key={item.to}>

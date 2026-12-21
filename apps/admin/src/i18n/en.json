@@ -8,6 +8,7 @@
   "logout": "Sign out",
   "search": "Search",
   "specialization": "Specialization",
+  "anySpecialization": "Any specialization",
   "radius": "Radius (km)",
   "nearest": "Nearest doctors",
   "empty": "No doctors found in this area.",

@@ -1,4 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { IconType } from "react-icons";
+import { FiActivity, FiBriefcase, FiHome, FiMapPin, FiNavigation, FiPlusSquare, FiSearch, FiSliders, FiUser } from "react-icons/fi";
 import DoctorCard from "../components/DoctorCard";
 import MapView, { MapMarker } from "../components/MapView";
 import { useI18n } from "../i18n";
@@ -9,6 +11,9 @@ const LABELS: Record<string, "all" | "clinic" | "hospital" | "laboratory" | "pha
   DOCTORS: "all", CLINIC: "clinic", HOSPITAL: "hospital", LABORATORY: "laboratory", PHARMACY: "pharmacy",
 };
 const COLORS: Record<string, string> = { DOCTORS: "#0c8176", CLINIC: "#42a99d", HOSPITAL: "#b83c4a", LABORATORY: "#c58a1b", PHARMACY: "#64872e" };
+const TYPE_ICONS: Record<string, IconType> = {
+  DOCTORS: FiUser, CLINIC: FiHome, HOSPITAL: FiPlusSquare, LABORATORY: FiActivity, PHARMACY: FiBriefcase,
+};
 const DEFAULT_SPECIALIZATIONS = ["Pediatrics", "Cardiology", "Dermatology", "Therapy"];
 const FALLBACK: [number, number] = [41.3111, 69.2797]; // central Tashkent
 
@@ -105,50 +110,11 @@ export default function DoctorsPage() {
               onChange={(event) => setCity(event.target.value)}
               aria-label={t("searchCity")}
             />
-            <button className="btn" type="submit">{t("search")}</button>
+            <button className="btn" type="submit"><FiSearch aria-hidden="true" />{t("search")}</button>
           </form>
           <button className="btn secondary doctor-map-location" onClick={useMyLocation}>
-            <span aria-hidden="true">⌖</span> {t("useMyLocation")}
+            <FiNavigation aria-hidden="true" /> {t("useMyLocation")}
           </button>
-          <div className="doctor-map-filter-section">
-            <h2 id="doctor-map-type-heading">{t("careType")}</h2>
-            <div className="doctor-map-filters" role="group" aria-labelledby="doctor-map-type-heading">
-            {TYPES.map((value) => (
-              <button
-                key={value}
-                className={`chip ${type === value ? "on" : ""}`}
-                onClick={() => setType(value)}
-                aria-pressed={type === value}
-              >
-                {t(LABELS[value])}
-              </button>
-            ))}
-            </div>
-          </div>
-          {type === "DOCTORS" && (
-            <div className="doctor-map-filter-section">
-              <h2 id="doctor-map-specialization-heading">{t("specialization")}</h2>
-              <div className="doctor-map-specialties" role="group" aria-labelledby="doctor-map-specialization-heading">
-                <button
-                  className={`chip ${specialization === "" ? "on" : ""}`}
-                  onClick={() => setSpecialization("")}
-                  aria-pressed={specialization === ""}
-                >
-                  {t("anySpecialization")}
-                </button>
-                {specializations.map((value) => (
-                  <button
-                    key={value}
-                    className={`chip ${specialization === value ? "on" : ""}`}
-                    onClick={() => setSpecialization(specialization === value ? "" : value)}
-                    aria-pressed={specialization === value}
-                  >
-                    {value}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           {locationNote && <p className="error doctor-map-message">{t("locationWhy")}</p>}
           {specializationError && <p className="error doctor-map-message" role="alert">{specializationError}</p>}
           {error && <p className="error doctor-map-message" role="alert">{error}</p>}
@@ -171,7 +137,56 @@ export default function DoctorsPage() {
             )}
           </div>
         </aside>
-        <section className="doctor-map-canvas" aria-label={t("map")}>
+        <div className="doctor-map-map-area">
+          <div className="doctor-map-toolbar">
+            <div className="doctor-map-filter-section">
+              <h2 id="doctor-map-type-heading"><FiSliders aria-hidden="true" />{t("careType")}</h2>
+              <div className="doctor-map-filters" role="group" aria-labelledby="doctor-map-type-heading">
+                {TYPES.map((value) => {
+                  const TypeIcon = TYPE_ICONS[value];
+                  return (
+                    <button
+                      type="button"
+                      key={value}
+                      className={`chip ${type === value ? "on" : ""}`}
+                      onClick={() => setType(value)}
+                      aria-pressed={type === value}
+                    >
+                      <TypeIcon aria-hidden="true" />
+                      {t(LABELS[value])}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {type === "DOCTORS" && (
+              <div className="doctor-map-filter-section doctor-map-specialization-section">
+                <h2 id="doctor-map-specialization-heading"><FiActivity aria-hidden="true" />{t("specialization")}</h2>
+                <div className="doctor-map-specialties" role="group" aria-labelledby="doctor-map-specialization-heading">
+                  <button
+                    type="button"
+                    className={`chip ${specialization === "" ? "on" : ""}`}
+                    onClick={() => setSpecialization("")}
+                    aria-pressed={specialization === ""}
+                  >
+                    {t("anySpecialization")}
+                  </button>
+                  {specializations.map((value) => (
+                    <button
+                      type="button"
+                      key={value}
+                      className={`chip ${specialization === value ? "on" : ""}`}
+                      onClick={() => setSpecialization(specialization === value ? "" : value)}
+                      aria-pressed={specialization === value}
+                    >
+                      {value}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <section className="doctor-map-canvas" aria-label={t("map")}>
           <MapView
             center={center}
             markers={markers}
@@ -182,10 +197,12 @@ export default function DoctorsPage() {
           />
           {moved && (
             <button className="btn doctor-map-area-search" onClick={() => { setCenter(moved); setMoved(null); }}>
+              <FiMapPin aria-hidden="true" />
               {t("searchArea")}
             </button>
           )}
-        </section>
+          </section>
+        </div>
       </div>
     </div>
   );

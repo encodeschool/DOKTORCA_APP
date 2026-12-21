@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { IconType } from "react-icons";
+import { FiActivity, FiBriefcase, FiHome, FiMapPin, FiPlusSquare, FiSearch, FiSliders, FiUser } from "react-icons/fi";
 import DoctorCard from "../components/DoctorCard";
 import MapView, { MapMarker } from "../components/MapView";
 import { useI18n } from "../i18n";
@@ -9,6 +11,9 @@ const COLORS: Record<string, string> = { DOCTORS: "#0c8176", CLINIC: "#42a99d", 
 const TYPE_LABELS: Record<string, "doctors" | "clinic" | "hospital" | "laboratory" | "pharmacy"> = {
   DOCTORS: "doctors", CLINIC: "clinic", HOSPITAL: "hospital", LABORATORY: "laboratory", PHARMACY: "pharmacy",
 };
+const TYPE_ICONS: Record<string, IconType> = {
+  DOCTORS: FiUser, CLINIC: FiHome, HOSPITAL: FiPlusSquare, LABORATORY: FiActivity, PHARMACY: FiBriefcase,
+};
 
 /** Doctors, clinics, hospitals, laboratories and pharmacies on an OpenStreetMap map. */
 export default function MapPage() {
@@ -16,6 +21,9 @@ export default function MapPage() {
   const [center, setCenter] = useState<[number, number]>([41.3111, 69.2797]);
   const [pending, setPending] = useState<[number, number] | null>(null);
   const [type, setType] = useState("DOCTORS");
+  const [specialization, setSpecialization] = useState("");
+  const [specializations, setSpecializations] = useState<string[]>([]);
+  const [specializationError, setSpecializationError] = useState<string | null>(null);
   const [radius, setRadius] = useState(5);
   const [live, setLive] = useState(false);
   const [city, setCity] = useState("");
@@ -29,7 +37,7 @@ export default function MapPage() {
     const [lat, lon] = center;
     let job: Promise<void>;
     if (type === "DOCTORS") {
-      job = api.nearbyDoctors(lat, lon, radius).then((d) => { setDoctors(d); setPlaces([]); });
+      job = api.nearbyDoctors(lat, lon, radius, specialization || undefined).then((d) => { setDoctors(d); setPlaces([]); });
     } else {
       const request: Promise<(NearbyPlace | PlaceHit)[]> = live
         ? api.discover(lat, lon, radius, type)
@@ -37,9 +45,21 @@ export default function MapPage() {
       job = request.then((p) => { setPlaces(p); setDoctors([]); });
     }
     job.catch((e: { message: string }) => setError(e.message)).finally(() => setLoading(false));
-  }, [center, type, radius, live]);
+  }, [center, type, radius, live, specialization]);
 
   useEffect(load, [load]);
+
+  useEffect(() => {
+    let active = true;
+    api.specializations()
+      .then((items) => {
+        if (active) setSpecializations(items);
+      })
+      .catch((requestError: { message: string }) => {
+        if (active) setSpecializationError(requestError.message);
+      });
+    return () => { active = false; };
+  }, []);
 
   async function searchCity() {
     if (!city.trim()) return;
@@ -73,31 +93,10 @@ export default function MapPage() {
             onChange={(event) => setCity(event.target.value)}
             aria-label={t("searchPlace")}
           />
-          <button className="btn" type="submit">{t("search")}</button>
+          <button className="btn" type="submit"><FiSearch aria-hidden="true" />{t("search")}</button>
         </form>
-        <div className="admin-map-filter-section">
-          <h2 id="admin-map-type-heading">{t("careType")}</h2>
-          <div className="admin-map-filters" role="group" aria-labelledby="admin-map-type-heading">
-            {TYPES.map((value) => (
-              <button
-                type="button"
-                key={value}
-                className={`chip ${type === value ? "on" : ""}`}
-                onClick={() => setType(value)}
-                aria-pressed={type === value}
-              >
-                {t(TYPE_LABELS[value])}
-              </button>
-            ))}
-          </div>
-        </div>
-        {type !== "DOCTORS" && (
-          <label className="admin-map-live">
-            <input type="checkbox" checked={live} onChange={(event) => setLive(event.target.checked)} />
-            {t("liveOsm")}
-          </label>
-        )}
         {error && <p className="error admin-map-message" role="alert">{error}</p>}
+        {specializationError && <p className="error admin-map-message" role="alert">{specializationError}</p>}
         <div className="admin-map-results" aria-live="polite">
           {loading ? <p className="muted">{t("loading")}</p> : markers.length === 0 && !error ? <p className="muted">{t("empty")}</p> : (
             <>
@@ -117,7 +116,61 @@ export default function MapPage() {
           )}
         </div>
       </aside>
-      <section className="admin-map-canvas" aria-label={t("map")}>
+      <div className="admin-map-map-area">
+        <div className="admin-map-toolbar">
+          <div className="admin-map-filter-section">
+            <h2 id="admin-map-type-heading"><FiSliders aria-hidden="true" />{t("careType")}</h2>
+            <div className="admin-map-filters" role="group" aria-labelledby="admin-map-type-heading">
+              {TYPES.map((value) => {
+                const TypeIcon = TYPE_ICONS[value];
+                return (
+                  <button
+                    type="button"
+                    key={value}
+                    className={`chip ${type === value ? "on" : ""}`}
+                    onClick={() => setType(value)}
+                    aria-pressed={type === value}
+                  >
+                    <TypeIcon aria-hidden="true" />
+                    {t(TYPE_LABELS[value])}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {type === "DOCTORS" ? (
+            <div className="admin-map-filter-section admin-map-specialization-section">
+              <h2 id="admin-map-specialization-heading"><FiActivity aria-hidden="true" />{t("specialization")}</h2>
+              <div className="admin-map-specialties" role="group" aria-labelledby="admin-map-specialization-heading">
+                <button
+                  type="button"
+                  className={`chip ${specialization === "" ? "on" : ""}`}
+                  onClick={() => setSpecialization("")}
+                  aria-pressed={specialization === ""}
+                >
+                  {t("anySpecialization")}
+                </button>
+                {specializations.map((value) => (
+                  <button
+                    type="button"
+                    key={value}
+                    className={`chip ${specialization === value ? "on" : ""}`}
+                    onClick={() => setSpecialization(specialization === value ? "" : value)}
+                    aria-pressed={specialization === value}
+                  >
+                    {value}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <label className="admin-map-live">
+              <input type="checkbox" checked={live} onChange={(event) => setLive(event.target.checked)} />
+              {t("liveOsm")}
+            </label>
+          )}
+        </div>
+        <section className="admin-map-canvas" aria-label={t("map")}>
         <MapView
           center={center}
           markers={markers}
@@ -128,10 +181,12 @@ export default function MapPage() {
         />
         {pending && (
           <button className="btn admin-map-area-search" onClick={() => { setCenter(pending); setPending(null); }}>
+            <FiMapPin aria-hidden="true" />
             {t("searchArea")}
           </button>
         )}
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

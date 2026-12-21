@@ -21,6 +21,7 @@ export default function HomePage() {
 
     let active = true;
     let cleanUpMotion: (() => void) | undefined;
+    const tiltCleanups: Array<() => void> = [];
     void Promise.all([import("gsap"), import("gsap/ScrollTrigger")])
       .then(([gsapModule, scrollTriggerModule]) => {
         if (!active) return;
@@ -29,6 +30,31 @@ export default function HomePage() {
         const motion = gsap.matchMedia();
         motion.add("(prefers-reduced-motion: no-preference)", () => {
           const context = gsap.context(() => {
+            gsap.fromTo(
+              ".landing-hero-copy > *",
+              { opacity: 0, y: 28 },
+              {
+                opacity: 1,
+                y: 0,
+                duration: 0.75,
+                stagger: 0.08,
+                ease: "power3.out",
+                clearProps: "opacity,transform",
+              },
+            );
+            gsap.fromTo(
+              ".landing-hero-photo",
+              { opacity: 0, rotateY: -7, y: 24 },
+              {
+                opacity: 1,
+                rotateY: 0,
+                y: 0,
+                duration: 1,
+                delay: 0.18,
+                ease: "power3.out",
+                clearProps: "opacity,transform",
+              },
+            );
             gsap.fromTo(
               ".landing-hero-photo img",
               { scale: 1.08, yPercent: -2 },
@@ -41,6 +67,70 @@ export default function HomePage() {
                   start: "top top",
                   end: "bottom top",
                   scrub: true,
+                },
+              },
+            );
+            gsap.fromTo(
+              ".landing-care .landing-section-intro",
+              { opacity: 0, y: 34 },
+              {
+                opacity: 1,
+                y: 0,
+                duration: 0.8,
+                ease: "power3.out",
+                scrollTrigger: {
+                  trigger: ".landing-care",
+                  start: "top 78%",
+                  once: true,
+                },
+              },
+            );
+            gsap.fromTo(
+              ".landing-feature",
+              { opacity: 0, y: 28, rotateX: -6 },
+              {
+                opacity: 1,
+                y: 0,
+                rotateX: 0,
+                duration: 0.65,
+                stagger: 0.12,
+                ease: "power3.out",
+                scrollTrigger: {
+                  trigger: ".landing-features",
+                  start: "top 78%",
+                  once: true,
+                },
+              },
+            );
+            gsap.fromTo(
+              ".landing-story-photo",
+              { opacity: 0, rotateY: 8, x: -24 },
+              {
+                opacity: 1,
+                rotateY: 0,
+                x: 0,
+                duration: 0.9,
+                ease: "power3.out",
+                scrollTrigger: {
+                  trigger: ".landing-story",
+                  start: "top 72%",
+                  once: true,
+                },
+              },
+            );
+            gsap.fromTo(
+              ".landing-story-copy",
+              { opacity: 0, y: 30 },
+              {
+                opacity: 1,
+                y: 0,
+                duration: 0.8,
+                delay: 0.12,
+                ease: "power3.out",
+                scrollTrigger: {
+                  trigger: ".landing-story",
+                  start: "top 72%",
+                  once: true,
                 },
               },
             );
@@ -58,10 +148,59 @@ export default function HomePage() {
                 },
               },
             );
+            gsap.fromTo(
+              ".landing-close",
+              { opacity: 0, scale: 0.96, y: 36 },
+              {
+                opacity: 1,
+                scale: 1,
+                y: 0,
+                duration: 0.85,
+                ease: "power3.out",
+                scrollTrigger: {
+                  trigger: ".landing-close",
+                  start: "top 82%",
+                  once: true,
+                },
+              },
+            );
+
+            landingRef.current?.querySelectorAll<HTMLElement>("[data-tilt]").forEach((element) => {
+              const rotateX = gsap.quickTo(element, "rotateX", { duration: 0.35, ease: "power2.out" });
+              const rotateY = gsap.quickTo(element, "rotateY", { duration: 0.35, ease: "power2.out" });
+              const moveX = gsap.quickTo(element, "x", { duration: 0.35, ease: "power2.out" });
+              const moveY = gsap.quickTo(element, "y", { duration: 0.35, ease: "power2.out" });
+
+              const handleMove = (event: PointerEvent) => {
+                const bounds = element.getBoundingClientRect();
+                const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+                const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+                rotateX(-y * 7);
+                rotateY(x * 9);
+                moveX(x * 5);
+                moveY(y * 5);
+              };
+              const handleLeave = () => {
+                rotateX(0);
+                rotateY(0);
+                moveX(0);
+                moveY(0);
+              };
+
+              element.addEventListener("pointermove", handleMove);
+              element.addEventListener("pointerleave", handleLeave);
+              tiltCleanups.push(() => {
+                element.removeEventListener("pointermove", handleMove);
+                element.removeEventListener("pointerleave", handleLeave);
+              });
+            });
           }, landingRef);
           return () => context.revert();
         });
-        cleanUpMotion = () => motion.revert();
+        cleanUpMotion = () => {
+          tiltCleanups.forEach((cleanup) => cleanup());
+          motion.revert();
+        };
       })
       .catch((error: unknown) => {
         console.error("Could not load landing page scroll effects.", error);
@@ -86,11 +225,19 @@ export default function HomePage() {
               <Link className="landing-secondary" to="/doctors">{t("landingSecondaryCta")}</Link>
             </div>
           </div>
-          <figure className="landing-hero-photo">
+          <figure className="landing-hero-photo" data-tilt>
             <img
               src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=1200&q=85"
               alt={t("landingHeroImageAlt")}
             />
+            <div className="landing-hero-chip landing-hero-chip-family" aria-hidden="true">
+              <span className="landing-chip-dot" />
+              {t("family")}
+            </div>
+            <div className="landing-hero-chip landing-hero-chip-appointments" aria-hidden="true">
+              <span className="landing-chip-dot" />
+              {t("appointments")}
+            </div>
             <figcaption>{t("landingPhotoCaption")}</figcaption>
           </figure>
         </section>
@@ -120,7 +267,7 @@ export default function HomePage() {
         </section>
 
         <section className="landing-story" aria-labelledby="landing-story-title">
-          <figure className="landing-story-photo">
+          <figure className="landing-story-photo" data-tilt>
             <img
               src="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=85"
               alt={t("landingStoryImageAlt")}

@@ -278,19 +278,15 @@ class _HealthScreenState extends State<HealthScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(Strings.t('journey'), style: text.titleLarge),
-                  for (final s in data['journey'] as List)
-                    ListTile(
-                      leading: Icon(
-                        s['state'] == 'DONE'
-                            ? Icons.check_circle
-                            : s['state'] == 'CURRENT'
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_unchecked,
-                        color: s['state'] == 'DONE' ? Colors.green : null,
-                      ),
-                      title: Text(s['title']),
-                      subtitle: Text(s['subtitle']),
+                  const SizedBox(height: 4),
+                  Text(
+                    Strings.t('journeyIntro'),
+                    style: text.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  _JourneyTimeline(steps: data['journey'] as List),
                 ],
               ),
             ),
@@ -360,6 +356,167 @@ class _HealthScreenState extends State<HealthScreen> {
             ),
           ]);
         },
+      ),
+    );
+  }
+}
+
+String _journeyTitle(String title) {
+  switch (title) {
+    case 'Consultation':
+      return Strings.t('journeyConsultation');
+    case 'Treatment':
+      return Strings.t('journeyTreatment');
+    case 'Follow-up appointment':
+      return Strings.t('journeyFollowup');
+    case 'Preventive checkup':
+      return Strings.t('journeyPreventive');
+    default:
+      return title;
+  }
+}
+
+String _journeyStateLabel(String state) {
+  switch (state) {
+    case 'DONE':
+      return Strings.t('journeyCompleted');
+    case 'CURRENT':
+      return Strings.t('journeyCurrent');
+    default:
+      return Strings.t('journeyUpcoming');
+  }
+}
+
+class _JourneyTimeline extends StatelessWidget {
+  const _JourneyTimeline({required this.steps});
+
+  final List steps;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var index = 0; index < steps.length; index++)
+          _JourneyTimelineStep(
+            step: Map<String, dynamic>.from(steps[index] as Map),
+            isLast: index == steps.length - 1,
+          ),
+      ],
+    );
+  }
+}
+
+class _JourneyTimelineStep extends StatelessWidget {
+  const _JourneyTimelineStep({
+    required this.step,
+    required this.isLast,
+  });
+
+  final Map<String, dynamic> step;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final state = step['state'] as String;
+    final isDone = state == 'DONE';
+    final isCurrent = state == 'CURRENT';
+    final markerColor = isDone
+        ? scheme.primary
+        : isCurrent
+            ? scheme.secondary
+            : scheme.surfaceContainerHighest;
+    final markerIconColor = isDone
+        ? scheme.onPrimary
+        : isCurrent
+            ? scheme.onSecondary
+            : scheme.onSurfaceVariant;
+    final icon = isDone
+        ? Icons.check_rounded
+        : isCurrent
+            ? Icons.radio_button_checked_rounded
+            : Icons.radio_button_unchecked_rounded;
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 36,
+            child: Column(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: markerColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color:
+                          isCurrent ? scheme.secondary : scheme.outlineVariant,
+                      width: 2,
+                    ),
+                  ),
+                  child: Icon(icon, size: 17, color: markerIconColor),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: scheme.outlineVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isCurrent
+                    ? scheme.primaryContainer.withAlpha(72)
+                    : scheme.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isCurrent ? scheme.primary : scheme.outlineVariant,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _journeyStateLabel(state),
+                    style: text.labelSmall?.copyWith(
+                      color: isDone
+                          ? scheme.primary
+                          : isCurrent
+                              ? scheme.secondary
+                              : scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    _journeyTitle(step['title'] as String),
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    step['subtitle'] as String,
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

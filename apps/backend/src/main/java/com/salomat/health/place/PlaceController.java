@@ -14,8 +14,10 @@ public class PlaceController {
     @GetMapping("/nearby")
     public List<NearbyPlace> nearby(@RequestParam double latitude, @RequestParam double longitude,
                                     @RequestParam(defaultValue = "5") double radius,
-                                    @RequestParam(required = false) String type) {
+                                    @RequestParam(required = false) String type,
+                                    @RequestParam(defaultValue = "2000") int limit) {
         String t = (type == null || type.isBlank()) ? null : type.toUpperCase();
-        return repository.findNearby(latitude, longitude, radius * 1000, t, 50);
+        int safeLimit = Math.min(Math.max(limit, 1), 2000);
+        return repository.findNearby(latitude, longitude, radius * 1000, t, safeLimit);
     }
 }

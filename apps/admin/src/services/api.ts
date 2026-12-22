@@ -12,10 +12,11 @@ export interface SmsVerificationTicket { verificationToken: string }
 export interface NearbyDoctor {
   id: number; fullName: string; specialization: string; clinicName: string;
   rating: number; consultationPrice: number; latitude: number; longitude: number; distanceKm: number;
+  imageUrl?: string;
 }
 export interface NearbyPlace {
   id: number; type: string; name: string; address?: string; phone?: string; openingHours?: string;
-  latitude: number; longitude: number; distanceKm: number;
+  website?: string; email?: string; imageUrl?: string; latitude: number; longitude: number; distanceKm: number;
 }
 export type FacilityType = "CLINIC" | "HOSPITAL" | "LABORATORY" | "PHARMACY";
 export interface ManagedDoctor {
@@ -47,7 +48,9 @@ export interface NewPlace {
   openingHours: string; latitude: number; longitude: number;
 }
 export interface PlaceHit {
-  name: string; type: string; address?: string; latitude: number; longitude: number; distanceKm: number;
+  name: string; type: string; address?: string; phone?: string; openingHours?: string;
+  website?: string; email?: string; imageUrl?: string;
+  latitude: number; longitude: number; distanceKm: number;
 }
 export interface GeoResult { displayName: string; latitude: number; longitude: number }
 export interface Appointment {

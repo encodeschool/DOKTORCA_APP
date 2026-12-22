@@ -1,0 +1,41 @@
+:root {
+  --space-0: 0;
+  --space-px: 1px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-11: 44px;
+  --space-12: 48px;
+  --space-13: 52px;
+  --space-14: 56px;
+  --space-15: 60px;
+  --space-16: 64px;
+  --space-17: 68px;
+  --space-18: 72px;
+  --space-19: 76px;
+  --space-20: 80px;
+  --space-24: 96px;
+  --space-25: 100px;
+
+  --space-n-2: -8px;
+  --space-n-3: -12px;
+  --space-n-10: -40px;
+  --space-n-px: -1px;
+
+  --space-page-inline: clamp(20px, 4vw, 64px);
+  --space-card: clamp(20px, 4vw, 32px);
+  --space-form: clamp(24px, 3.2vw, 44px);
+  --space-section: clamp(32px, 5vw, 64px);
+  --space-section-lg: clamp(32px, 6vw, 88px);
+  --space-auth-panel: clamp(28px, 6vw, 88px);
+  --space-safe-nav-bottom: calc(136px + env(safe-area-inset-bottom));
+  --space-safe-main-bottom: calc(124px + env(safe-area-inset-bottom));
+  --space-safe-layout-bottom: calc(92px + env(safe-area-inset-bottom));
+}

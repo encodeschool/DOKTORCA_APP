@@ -17,6 +17,10 @@ public class Place {
     private String city;
     private String phone;
     @Column(name = "opening_hours") private String openingHours;
+    private String website;
+    private String email;
+    private String source;
+    @Column(name = "source_id") private String sourceId;
     private double latitude;
     private double longitude;
 }

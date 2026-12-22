@@ -31,7 +31,7 @@ export default function LocationPicker({ latitude, longitude, onChange }: Props)
     [latitudeValue, longitudeValue],
   );
   const markers: MapMarker[] = latitudeValue !== null && longitudeValue !== null
-    ? [{ id: "selected-location", lat: latitudeValue, lon: longitudeValue, label: t("selectedLocation"), color: "#0c8176" }]
+    ? [{ id: "selected-location", lat: latitudeValue, lon: longitudeValue, label: t("selectedLocation"), color: "#0c8176", kind: "clinic" as const }]
     : [];
 
   function selectLocation(lat: number, lon: number) {

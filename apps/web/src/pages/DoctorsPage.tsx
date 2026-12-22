@@ -3,8 +3,10 @@ import { IconType } from "react-icons";
 import { FiActivity, FiBriefcase, FiHome, FiMapPin, FiNavigation, FiPlusSquare, FiSearch, FiSliders, FiUser } from "react-icons/fi";
 import DoctorCard from "../components/DoctorCard";
 import MapView, { MapMarker } from "../components/MapView";
+import MapPopupCard from "../components/MapPopupCard";
 import { useI18n } from "../i18n";
 import { api, NearbyDoctor, NearbyPlace } from "../services/api";
+import { MAP_MARKER_KIND_BY_TYPE } from "../../../shared/mapMarkerKinds";
 
 const TYPES = ["DOCTORS", "CLINIC", "HOSPITAL", "LABORATORY", "PHARMACY"];
 const LABELS: Record<string, "all" | "clinic" | "hospital" | "laboratory" | "pharmacy"> = {
@@ -84,8 +86,51 @@ export default function DoctorsPage() {
   }
 
   const markers: MapMarker[] = [
-    ...doctors.map((d) => ({ id: `d${d.id}`, lat: d.latitude, lon: d.longitude, label: `${d.fullName} · ${d.specialization}`, color: COLORS.DOCTORS })),
-    ...places.map((p) => ({ id: `p${p.id}`, lat: p.latitude, lon: p.longitude, label: p.name, color: COLORS[type] })),
+    ...doctors.map((doctor) => ({
+      id: `d${doctor.id}`,
+      lat: doctor.latitude,
+      lon: doctor.longitude,
+      label: doctor.fullName,
+      color: COLORS.DOCTORS,
+      kind: "doctor" as const,
+      popup: (
+        <MapPopupCard
+          kind="doctor"
+          title={doctor.fullName}
+          subtitle={doctor.specialization}
+          imageUrl={doctor.imageUrl}
+          details={<>
+            <p>{doctor.clinicName}</p>
+            <p>{doctor.distanceKm.toFixed(1)} km</p>
+          </>}
+          footer={<strong>{doctor.consultationPrice.toLocaleString()} UZS</strong>}
+        />
+      ),
+    })),
+    ...places.map((place) => ({
+      id: `p${place.id}`,
+      lat: place.latitude,
+      lon: place.longitude,
+      label: place.name,
+      color: COLORS[type],
+      kind: MAP_MARKER_KIND_BY_TYPE[place.type] ?? "clinic",
+      popup: (
+        <MapPopupCard
+          kind={MAP_MARKER_KIND_BY_TYPE[place.type] ?? "clinic"}
+          title={place.name}
+          subtitle={place.type}
+          imageUrl={place.imageUrl}
+          details={<>
+            {place.address && <p>{place.address}</p>}
+            {place.openingHours && <p>{place.openingHours}</p>}
+            {place.phone && <p>{place.phone}</p>}
+            {place.website && <a href={place.website} target="_blank" rel="noreferrer">{place.website}</a>}
+            {place.email && <a href={`mailto:${place.email}`}>{place.email}</a>}
+          </>}
+          footer={<strong>{place.distanceKm.toFixed(1)} km</strong>}
+        />
+      ),
+    })),
   ];
 
   const resultCount = doctors.length + places.length;
@@ -130,6 +175,10 @@ export default function DoctorsPage() {
                   <article className="doctor-map-place card" key={place.id}>
                     <h2>{place.name}</h2>
                     <p className="muted">{place.address ?? ""}</p>
+                    {place.openingHours && <p className="muted">{place.openingHours}</p>}
+                    {place.phone && <p className="muted">{place.phone}</p>}
+                    {place.website && <a href={place.website} target="_blank" rel="noreferrer">{place.website}</a>}
+                    {place.email && <a href={`mailto:${place.email}`}>{place.email}</a>}
                     <strong>{place.distanceKm.toFixed(1)} km</strong>
                   </article>
                 ))}

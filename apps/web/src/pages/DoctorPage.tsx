@@ -105,7 +105,7 @@ export default function DoctorPage() {
           <button key={o} className={`chip ${day === isoDay(o) ? "on" : ""}`} onClick={() => setDay(isoDay(o))}>{isoDay(o).substring(5)}</button>
         ))}
       </div>
-      <div className="row" style={{ margin: "12px 0" }}>
+      <div className="row" style={{ margin: "var(--space-3) 0" }}>
         <button className={`chip ${type === "IN_PERSON" ? "on" : ""}`} onClick={() => setType("IN_PERSON")}>{t("inPerson")}</button>
         {doctor.onlineAvailable && <button className={`chip ${type === "ONLINE" ? "on" : ""}`} onClick={() => setType("ONLINE")}>{t("online")}</button>}
       </div>

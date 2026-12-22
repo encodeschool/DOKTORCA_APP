@@ -12,12 +12,16 @@ export interface SmsVerificationTicket { verificationToken: string }
 export interface NearbyDoctor {
   id: number; fullName: string; specialization: string; clinicName: string;
   rating: number; consultationPrice: number; latitude: number; longitude: number; distanceKm: number;
+  imageUrl?: string;
 }
 export interface DoctorProfile {
   id: number; fullName: string; specialization: string; clinicName: string; address?: string; rating: number;
   reviewsCount: number; experienceYears: number; consultationPrice: number; languages?: string; onlineAvailable: boolean;
 }
-export interface NearbyPlace { id: number; type: string; name: string; address?: string; latitude: number; longitude: number; distanceKm: number }
+export interface NearbyPlace {
+  id: number; type: string; name: string; address?: string; phone?: string; openingHours?: string;
+  website?: string; email?: string; imageUrl?: string; latitude: number; longitude: number; distanceKm: number;
+}
 export interface GeoResult { displayName: string; latitude: number; longitude: number }
 export interface Review { id: string; rating: number; comment?: string }
 export interface Appointment {

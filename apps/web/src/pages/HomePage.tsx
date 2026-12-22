@@ -1,11 +1,39 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import DashboardOverview from "../components/DashboardOverview";
+import UzbekistanMap from "../components/UzbekistanMap";
 import { useI18n } from "../i18n";
-import { api, JourneyStep, session } from "../services/api";
+import { api, Appointment, JourneyStep, session } from "../services/api";
+
+interface DashboardData {
+  appointments: Appointment[];
+  familyCount: number;
+  prescriptionsCount: number;
+  timelineCount: number;
+}
+
+function journeyTitle(title: string, t: ReturnType<typeof useI18n>["t"]) {
+  switch (title) {
+    case "Consultation": return t("journeyConsultation");
+    case "Treatment": return t("journeyTreatment");
+    case "Follow-up appointment": return t("journeyFollowup");
+    case "Preventive checkup": return t("journeyPreventive");
+    default: return title;
+  }
+}
+
+function journeyStateLabel(state: JourneyStep["state"], t: ReturnType<typeof useI18n>["t"]) {
+  switch (state) {
+    case "DONE": return t("journeyCompleted");
+    case "CURRENT": return t("journeyCurrent");
+    default: return t("journeyUpcoming");
+  }
+}
 
 export default function HomePage() {
   const { t } = useI18n();
   const [journey, setJourney] = useState<JourneyStep[]>([]);
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [loggedIn, setLoggedIn] = useState(() => session.isLoggedIn());
   const landingRef = useRef<HTMLDivElement>(null);
 
@@ -13,7 +41,24 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!loggedIn) return;
-    api.journey().then(setJourney).catch(() => setJourney([]));
+    Promise.all([
+      api.journey(),
+      api.myAppointments(),
+      api.prescriptions(),
+      api.family(),
+      api.timeline(0),
+    ]).then(([journeyData, appointments, prescriptions, family, timeline]) => {
+      setJourney(journeyData);
+      setDashboard({
+        appointments,
+        familyCount: family.length,
+        prescriptionsCount: prescriptions.length,
+        timelineCount: timeline.length,
+      });
+    }).catch(() => {
+      setJourney([]);
+      setDashboard(null);
+    });
   }, [loggedIn]);
 
   useEffect(() => {
@@ -313,17 +358,43 @@ export default function HomePage() {
           <span className="map-center"><img className="brand-mark-image" src="/salomat-mark.png" alt="" /></span>
         </div>
       </section>
+      {dashboard && (
+        <DashboardOverview
+          familyCount={dashboard.familyCount}
+          appointments={dashboard.appointments}
+          prescriptionsCount={dashboard.prescriptionsCount}
+          timelineCount={dashboard.timelineCount}
+          journey={journey}
+        />
+      )}
+      <UzbekistanMap />
       {journey.length > 0 && (
-        <section className="journey-section">
-          <h2>{t("journey")}</h2>
-          <div className="grid">
-            {journey.map((s) => (
-              <div className={`card journey-card journey-${s.state.toLowerCase()}`} key={s.title}>
-                <strong>{s.state === "DONE" ? "✓ " : s.state === "CURRENT" ? "● " : "○ "}{s.title}</strong>
-                <div className="muted">{s.subtitle}</div>
-              </div>
-            ))}
+        <section className="journey-section" aria-labelledby="journey-title">
+          <div className="journey-heading">
+            <div>
+              <h2 id="journey-title">{t("journey")}</h2>
+              <p>{t("journeyIntro")}</p>
+            </div>
           </div>
+          <ol className="journey-timeline">
+            {journey.map((step, index) => {
+              const state = step.state.toLowerCase();
+              const marker = step.state === "DONE" ? "✓" : step.state === "CURRENT" ? "●" : "○";
+              return (
+                <li className={`journey-step journey-${state}`} key={step.title}>
+                  <span className="journey-marker" aria-hidden="true">{marker}</span>
+                  <article className="journey-step-card">
+                    <div className="journey-step-meta">
+                      <span>{String(index + 1).padStart(2, "0")}</span>
+                      <span>{journeyStateLabel(step.state, t)}</span>
+                    </div>
+                    <h3>{journeyTitle(step.title, t)}</h3>
+                    <p>{step.subtitle}</p>
+                  </article>
+                </li>
+              );
+            })}
+          </ol>
         </section>
       )}
       <p className="muted disclaimer">{t("disclaimer")}</p>

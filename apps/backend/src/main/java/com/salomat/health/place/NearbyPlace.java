@@ -7,6 +7,8 @@ public interface NearbyPlace {
     String getAddress();
     String getPhone();
     String getOpeningHours();
+    String getWebsite();
+    String getEmail();
     Double getLatitude();
     Double getLongitude();
     Double getDistanceKm();

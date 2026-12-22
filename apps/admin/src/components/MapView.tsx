@@ -1,7 +1,19 @@
-import { CircleMarker, MapContainer, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
-import { useEffect } from "react";
+import { divIcon } from "leaflet";
+import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { ReactNode, useEffect } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FiActivity, FiBriefcase, FiHome, FiPlusSquare, FiUser } from "react-icons/fi";
+import { MapMarkerKind } from "../../../shared/mapMarkerKinds";
 
-export interface MapMarker { id: string; lat: number; lon: number; label: string; color: string }
+export interface MapMarker {
+  id: string;
+  lat: number;
+  lon: number;
+  label: string;
+  color: string;
+  kind: MapMarkerKind;
+  popup?: ReactNode;
+}
 interface Props {
   center: [number, number];
   markers: MapMarker[];
@@ -9,6 +21,29 @@ interface Props {
   onSelect?: (lat: number, lon: number) => void;
   height?: number;
   fullHeight?: boolean;
+}
+
+const MARKER_ICONS = {
+  doctor: FiUser,
+  clinic: FiHome,
+  hospital: FiPlusSquare,
+  laboratory: FiActivity,
+  pharmacy: FiBriefcase,
+};
+
+function markerIcon(kind: MapMarkerKind, color: string) {
+  const Icon = MARKER_ICONS[kind] ?? MARKER_ICONS.clinic;
+  return divIcon({
+    className: "map-marker-div-icon",
+    html: renderToStaticMarkup(
+      <span className="map-marker-icon" style={{ background: color }}>
+        <Icon aria-hidden="true" />
+      </span>
+    ),
+    iconSize: [44, 44],
+    iconAnchor: [22, 44],
+    popupAnchor: [0, -42],
+  });
 }
 
 function Recenter({ center }: { center: [number, number] }) {
@@ -47,9 +82,9 @@ export default function MapView({ center, markers, onMoved, onSelect, height = 4
       <MoveListener onMoved={onMoved} />
       <SelectListener onSelect={onSelect} />
       {markers.map((m) => (
-        <CircleMarker key={m.id} center={[m.lat, m.lon]} radius={10} pathOptions={{ color: "#fff", fillColor: m.color, fillOpacity: 1, weight: 3 }}>
-          <Popup>{m.label}</Popup>
-        </CircleMarker>
+        <Marker key={m.id} position={[m.lat, m.lon]} icon={markerIcon(m.kind, m.color)}>
+          <Popup>{m.popup ?? m.label}</Popup>
+        </Marker>
       ))}
     </MapContainer>
   );

@@ -1,66 +1,76 @@
-# Salomat wrist-band simulator
+# SALOMAT wearable band — Wokwi + ESP32 + BLE + Flutter sample
 
-This Wokwi/ESP32 prototype demonstrates heart-rate sampling, step counting,
-Wi-Fi uploads to the Salomat API, and a long-press SOS interaction. It is a
-software prototype only: simulated readings are not medical measurements and
-the doctor search is not clinical triage, a dispatch service, or an appointment.
-Do not use it to assess a real person's health or as an emergency device.
+This project matches the supplied `diagram.json` and implements a development prototype for an ESP32 DevKit C v4. It reads a MAX30102 over I2C, reads an MPU6050 over I2C, counts movement-based steps plus a manual test-button step, provides a potentiometer BPM fallback, and exposes a custom BLE GATT service. The SOS button held for 3 seconds activates GPIO2 LED, GPIO27 buzzer, and a BLE SOS notification. Optional Wi-Fi API upload is retained for the existing Salomat demo API.
 
-For the full parts list, illustrated wiring map, local credential setup,
-from-scratch simulator walkthrough, physical bench-build notes, and production
-readiness checklist, see the [detailed build guide](docs/README.md).
+> **Prototype only:** this is not a medical device or emergency system. PPG/HRV/sleep/recovery algorithms are not clinically validated. The potentiometer-generated BPM and fixed 100% battery are simulated. Do not rely on SOS for emergency response.
 
-## Run in Wokwi
+## Wiring / Wokwi
 
-1. Open this folder in VS Code with the Wokwi and PlatformIO extensions enabled.
-2. Build the `esp32dev` PlatformIO environment (`pio run`).
-3. Open `diagram.json` and start **Wokwi: Start Simulator**.
-4. Open the serial monitor at 115200 baud.
-5. Turn the BPM knob to simulate a pulse when the MAX30102 has no beat signal.
-   The serial sample labels the source as `simulated` or `max30102`.
-6. Tap **Step test** to add a test step, or manipulate the MPU6050 to simulate
-   movement. Hold the red SOS button for three seconds to light the alert LED,
-   sound the buzzer, and request nearby doctors.
+The `diagram.json` in this archive is the wiring layout supplied in the conversation. Pin map:
 
-The nearby-doctor lookup uses the existing public
-`GET /api/v1/doctors/nearby` endpoint and the demo coordinates for central
-Tashkent. A high/low demo pulse adds the existing `Cardiology` specialization
-filter. This is illustrative routing logic, not a medical recommendation.
+- GPIO21 SDA and GPIO22 SCL: both MAX30102 and MPU6050 (shared I2C bus).
+- 3V3 and GND: both sensors.
+- GPIO13: red SOS pushbutton to GND; hold 3 seconds.
+- GPIO14: green step-test pushbutton to GND.
+- GPIO34: potentiometer signal (BPM simulation fallback).
+- GPIO2: 220-ohm resistor then LED anode; LED cathode to GND.
+- GPIO27: buzzer positive; buzzer negative to GND.
 
-## Send readings to the signed-in app
+## Build and run
 
-The firmware uses the existing authenticated
-`POST /api/v1/family/{memberId}/measurements` endpoint for `HEART_RATE` and
-`STEP_COUNT`. The app's Health screen shows the most recently uploaded values
-for the selected family member. Step totals reset when the simulator restarts;
-this prototype does not implement a persistent midnight reset.
+1. Install VS Code, PlatformIO IDE, and the Wokwi extension.
+2. Open this folder (the folder containing `platformio.ini`).
+3. Build: `pio run`.
+4. Start Wokwi from `diagram.json`; open Serial Monitor at 115200 baud.
+5. For a physical board, flash with `pio run -t upload`.
+6. Use a BLE scanner or your Flutter app to find `SALOMAT-BAND`.
 
-For a local test:
+PlatformIO dependencies are declared in `platformio.ini`: NimBLE-Arduino, SparkFun MAX3010x, Adafruit MPU6050, and Adafruit Unified Sensor. Build has not been verified in this environment; compile with your installed PlatformIO toolchain before hardware use.
 
-1. Start the backend on port `8080`, and sign into the mobile app using a
-   development account.
-2. Run `scripts/configure-local.ps1` and sign in with the development account
-   that owns the test family. The helper gets a fresh access token and writes
-   the local, Git-ignored `include/secrets.h`.
-3. If the account has several family profiles, choose which one should receive
-   readings; the helper defaults to the account's `SELF` profile.
-4. Enable the **Wokwi Private IoT Gateway** in the Wokwi VS Code extension.
-   This is required for the simulated ESP32 to reach
-   `host.wokwi.internal:8080`. Do not send access tokens through Wokwi's public
-   gateway.
-5. Rebuild and restart the simulation. Sensor readings upload about once a
-   minute; each **Step test** press immediately uploads the updated cumulative
-   step count. While the mobile app's Health screen is open, it checks for new
-   band readings automatically every few seconds. Holding SOS uploads a fresh
-   sample and performs the doctor lookup.
+## BLE profile
 
-The token belongs to the signed-in account; the selected profile ID determines
-whose history receives measurements. Rerun the helper when switching accounts
-or profiles and rebuild/restart the simulator. Tokens expire, so rerun it after
-HTTP 401 as well. Never use a production account or token.
+The ESP32 is the BLE peripheral / GATT server; the phone is the central / GATT client. UUIDs and packet layout are in `mobile/flutter/lib/salomat_ble_protocol.dart` and `docs/BLE_INTEGRATION.md`. Live samples notify every 2 seconds. History is a 60-packet volatile RAM ring buffer. Control commands: `0x01` snapshot, `0x02` history, `0x03` ping. SOS characteristic notifies `1` after the 3-second hold and `0` after release.
 
-The current app/backend has no wearable SOS event or push-notification endpoint.
-The three-second interaction therefore demonstrates an on-device alarm and
-nearby-doctor lookup in the Wokwi serial monitor; it does not notify a person,
-call emergency services, or place a booking. Implement and verify a secured SOS
-workflow before treating this as a real safety feature.
+## Flutter integration
+
+In your existing Flutter app:
+
+```bash
+flutter pub add flutter_blue_plus
+```
+
+Copy `mobile/flutter/lib/salomat_ble_protocol.dart` and `salomat_ble_service.dart` into your app's `lib/` folder. Example:
+
+```dart
+final band = SalomatBleService();
+final results = await band.scan();
+if (results.isNotEmpty) {
+  await band.connect(results.first.device);
+  final subscription = band.measurements.listen((packet) {
+    // Persist packet locally (SQLite/Drift) before backend sync.
+    print('HR: ${packet.heartRateBpm}; steps: ${packet.stepsToday}');
+  });
+  final sosSubscription = band.sosEvents.listen((active) {
+    if (active) print('SOS button activated on band');
+  });
+  await band.requestSnapshot();
+  await band.requestHistory();
+  // Cancel subscriptions and call await band.dispose() when finished.
+}
+```
+
+Configure Android Bluetooth permissions and iOS Bluetooth usage descriptions according to the installed `flutter_blue_plus` version. Android 12+ needs `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` runtime permissions.
+
+## Optional backend upload
+
+Copy `include/secrets.example.h` to `include/secrets.h`, then fill in a development API base URL, access token, and family-member ID. `secrets.h` is git-ignored. Never commit tokens or use production credentials in Wokwi. For simulated ESP32-to-host API calls, use Wokwi's private IoT gateway and the correct host URL. The default demo base is `http://host.wokwi.internal:8080/api/v1`.
+
+## Limitations before production
+
+- BLE pairing/bonding and authenticated device enrollment are not implemented; do not expose personal data over this prototype.
+- History is RAM-only and is lost on reset. Add persistent flash/NVS storage and robust sync acknowledgements.
+- Battery is hardcoded to 100%; add a fuel gauge and protected LiPo charging circuit.
+- No wall-clock sync exists; packet uptime is not UTC time.
+- SOS is a local demo alert plus BLE event, not a verified notification/dispatch flow.
+- HR/SpO2/HRV/sleep/recovery estimates need sensor validation and signal-quality algorithms.
+- OTA signing, secure boot, flash encryption, privacy controls, and backend idempotency are still required.

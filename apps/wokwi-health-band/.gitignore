@@ -1,3 +1,5 @@
 .pio/
 .vscode/
+.idea/
 include/secrets.h
+.DS_Store

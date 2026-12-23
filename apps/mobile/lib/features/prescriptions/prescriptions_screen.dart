@@ -3,6 +3,7 @@ import '../../core/api_client.dart';
 import '../../localization/strings.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/glass_surface.dart';
+import 'pharmacy_offers_sheet.dart';
 
 class PrescriptionsScreen extends StatefulWidget {
   const PrescriptionsScreen({super.key});
@@ -21,6 +22,17 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
       _future = _load();
     });
   }
+
+  Future<void> _showPharmacies(String medicine) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (_) => FractionallySizedBox(
+          heightFactor: .92,
+          child: PharmacyOffersSheet(medicine: medicine),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +81,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                   prescription: Map<String, dynamic>.from(
                     prescription as Map,
                   ),
+                  onBuy: _showPharmacies,
                 ),
             ],
           );
@@ -106,9 +119,10 @@ class _PrescriptionSummary extends StatelessWidget {
 }
 
 class _PrescriptionRecord extends StatelessWidget {
-  const _PrescriptionRecord({required this.prescription});
+  const _PrescriptionRecord({required this.prescription, required this.onBuy});
 
   final Map<String, dynamic> prescription;
+  final Future<void> Function(String medicine) onBuy;
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +167,9 @@ class _PrescriptionRecord extends StatelessWidget {
             const SizedBox(height: 14),
             for (final item in items)
               _PrescriptionMedicine(
-                  item: Map<String, dynamic>.from(item as Map)),
+                item: Map<String, dynamic>.from(item as Map),
+                onBuy: onBuy,
+              ),
           ],
         ),
       ),
@@ -162,9 +178,10 @@ class _PrescriptionRecord extends StatelessWidget {
 }
 
 class _PrescriptionMedicine extends StatelessWidget {
-  const _PrescriptionMedicine({required this.item});
+  const _PrescriptionMedicine({required this.item, required this.onBuy});
 
   final Map<String, dynamic> item;
+  final Future<void> Function(String medicine) onBuy;
 
   @override
   Widget build(BuildContext context) {
@@ -218,6 +235,15 @@ class _PrescriptionMedicine extends StatelessWidget {
                       ),
                     ),
                   ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => onBuy(item['name'] as String),
+                    icon: const Icon(Icons.shopping_bag_outlined, size: 18),
+                    label: Text(Strings.t('findPharmacy')),
+                  ),
+                ),
               ],
             ),
           ),

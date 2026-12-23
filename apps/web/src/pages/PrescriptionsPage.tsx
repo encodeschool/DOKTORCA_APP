@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { FiCalendar, FiClock, FiFileText, FiInfo, FiPackage } from "react-icons/fi";
+import { FiCalendar, FiClock, FiFileText, FiInfo, FiPackage, FiShoppingBag } from "react-icons/fi";
 import { useI18n } from "../i18n";
 import { api, Prescription } from "../services/api";
+import PharmacyAvailability from "../components/PharmacyAvailability";
 
 export default function PrescriptionsPage() {
   const { t } = useI18n();
   const [items, setItems] = useState<Prescription[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [buyingMedicine, setBuyingMedicine] = useState<string | null>(null);
 
   useEffect(() => {
     api.prescriptions()
@@ -72,6 +74,10 @@ export default function PrescriptionsPage() {
                       {item.instructions && (
                         <p><FiInfo aria-hidden="true" />{item.instructions}</p>
                       )}
+                      <button className="prescription-buy-button" type="button"
+                        onClick={() => setBuyingMedicine(item.name)}>
+                        <FiShoppingBag aria-hidden="true" />{t("findPharmacy")}
+                      </button>
                     </div>
                   </section>
                 ))}
@@ -79,6 +85,9 @@ export default function PrescriptionsPage() {
             </article>
           ))}
         </div>
+      )}
+      {buyingMedicine && (
+        <PharmacyAvailability medicine={buyingMedicine} onClose={() => setBuyingMedicine(null)} />
       )}
     </div>
   );

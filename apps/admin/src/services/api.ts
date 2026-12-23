@@ -53,6 +53,13 @@ export interface PlaceHit {
   latitude: number; longitude: number; distanceKm: number;
 }
 export interface GeoResult { displayName: string; latitude: number; longitude: number }
+export interface PharmacyCatalogOffer {
+  source: string; sourceProductId: string; name: string; manufacturer?: string | null;
+  imageUrl?: string | null; productUrl: string; price: number; currency: string;
+  pharmacyName: string; pharmacyAddress?: string | null; pharmacyCity?: string | null;
+  openingHours?: string | null; placeId?: number | null; latitude?: number | null;
+  longitude?: number | null; distanceKm?: number | null; available: boolean; lastSeenAt: string;
+}
 export interface Appointment {
   id: string; doctorId: number; patientId: string; patientName: string; patientEmail: string;
   doctorName: string; clinicName: string; startsAt: string; type: string; status: string;
@@ -170,6 +177,10 @@ export const api = {
   discover: (lat: number, lon: number, radiusKm: number, type: string) =>
     get<PlaceHit[]>(`/maps/discover?latitude=${lat}&longitude=${lon}&radius=${radiusKm * 1000}&type=${type}`),
   geocode: (q: string) => get<GeoResult[]>(`/maps/geocode?q=${encodeURIComponent(q)}`),
+  pharmacyCatalog: (query: string, limit = 20) => {
+    const params = new URLSearchParams({ query, limit: String(limit) });
+    return get<PharmacyCatalogOffer[]>(`/pharmacy-catalog?${params}`);
+  },
   doctorAppointments: () => get<Appointment[]>("/doctor/appointments"),
   startAppointmentReview: (id: string) => post<Appointment>(`/appointments/${id}/start-review`),
   completeAppointment: (id: string, summary: VisitSummary) =>

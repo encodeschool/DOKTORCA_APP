@@ -32,6 +32,18 @@ class ApiClient {
   Future<dynamic> put(String path, {Object? body}) =>
       _send('PUT', path, body: body);
   Future<dynamic> delete(String path) => _send('DELETE', path);
+  Future<dynamic> pharmacyCatalog(String query,
+          {double? latitude, double? longitude, int limit = 50}) =>
+      get('/pharmacy-catalog', query: {
+        'query': query,
+        'limit': '$limit',
+        if (latitude != null && longitude != null) ...{
+          'latitude': '$latitude',
+          'longitude': '$longitude',
+        },
+      });
+  Future<dynamic> geocode(String query) =>
+      get('/maps/geocode', query: {'q': query});
 
   // ---- Authentication -------------------------------------------------------
   Future<void> login(String email, String password) async {

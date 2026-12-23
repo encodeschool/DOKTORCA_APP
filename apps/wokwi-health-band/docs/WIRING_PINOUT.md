@@ -9,7 +9,12 @@
 | GPIO13 | SOS button left terminal; other side to GND |
 | GPIO14 | Step button left terminal; other side to GND |
 | GPIO34 | Potentiometer SIG |
+| GPIO35 | ECG/EKG demo potentiometer SIG |
+| GPIO32 | Virtual X-ray demo button; other terminal to GND |
+| GPIO33 | Virtual X-ray quality potentiometer SIG |
 | GPIO2 | 220 ohm resistor -> LED anode |
 | GPIO27 | Buzzer positive |
 
-GPIO34 is input-only and is used only for analog input. Both I2C sensors share the same bus.
+GPIO34 and GPIO35 are ADC inputs. GPIO32 is an active-low button. GPIO33 is
+an ADC input. The ECG/EKG and X-ray inputs are virtual demo controls; they are
+not diagnostic medical sensors.

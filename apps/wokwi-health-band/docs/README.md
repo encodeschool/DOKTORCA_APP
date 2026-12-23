@@ -9,8 +9,9 @@ lookup must not be used for diagnosis, treatment, or emergency response.
 
 ![Illustrated parts used by the prototype](assets/components.svg)
 
-The Wokwi project models an ESP32 DevKit, MAX30102 pulse sensor, MPU6050 motion
-sensor, two buttons, a simulated-pulse potentiometer, and local alert outputs.
+The Wokwi project models an ESP32 DevKit, MAX30102 pulse/SpO2/temperature
+sensor, MPU6050 motion sensor, ECG/EKG demo input, virtual X-ray demo controls,
+buttons and local alert outputs.
 The drawings above are original schematics, not product photos or a PCB layout.
 
 | Part | Purpose |
@@ -21,6 +22,9 @@ The drawings above are original schematics, not product photos or a PCB layout.
 | Red momentary pushbutton | Long-press SOS demo input |
 | Green momentary pushbutton | Adds one step for repeatable testing |
 | Potentiometer | Simulated BPM control when a pulse signal is unavailable |
+| ECG/EKG potentiometer | Virtual ECG/EKG demo waveform input |
+| Virtual X-ray button | Starts a demo-only X-ray status flow |
+| X-ray quality potentiometer | Sets virtual demo quality |
 | Red LED and 220 Ω resistor | Local visual alert |
 | Buzzer | Local audible alert |
 | Breadboard, jumpers, USB cable | Required for a physical bench prototype; not a wearable enclosure |
@@ -37,11 +41,14 @@ This table is the source-of-truth pin map for
 |---|---|---|
 | GPIO 21 | MAX30102 SDA and MPU6050 SDA | Shared I2C data line |
 | GPIO 22 | MAX30102 SCL and MPU6050 SCL | Shared I2C clock line |
-| 3V3 | MAX30102 VIN, MPU6050 VCC, potentiometer VCC | Use compatible breakout boards |
-| GND | Sensor grounds, potentiometer GND, both button returns, LED cathode, buzzer pin 2 | Common ground |
+| 3V3 | Sensors and potentiometer VCC | Use compatible breakout boards |
+| GND | Sensor grounds, potentiometer GND, button returns, LED cathode, buzzer pin 2 | Common ground |
 | GPIO 13 | SOS button terminal 1 | Other switch terminal to GND; active-low, hold for 3 seconds |
 | GPIO 14 | Step button terminal 1 | Other switch terminal to GND; one count per press |
 | GPIO 34 | Potentiometer SIG | ADC input for synthetic BPM only |
+| GPIO 35 | ECG/EKG demo potentiometer SIG | Virtual waveform input |
+| GPIO 32 | Virtual X-ray demo button | Active-low |
+| GPIO 33 | Virtual X-ray quality potentiometer SIG | Virtual quality input |
 | GPIO 2 | 220 Ω resistor, then LED anode | LED cathode to GND; GPIO 2 is a boot-strapping pin |
 | GPIO 27 | Buzzer pin 1 | Buzzer pin 2 to GND; use a transistor driver if a physical buzzer exceeds GPIO limits |
 
@@ -153,14 +160,16 @@ fail. Do not route a production token through a simulator or public gateway.
 
 ### 5. Exercise the demo and see data in the app
 
-- Turn the potentiometer to change the fallback BPM (approximately 45–150).
+- Turn the heart-rate potentiometer to change the fallback BPM (approximately 45–150).
   Serial samples mark this source as `simulated`; it is not a measurement.
 - Press **Step test** once to increment the test counter and immediately upload
   the updated cumulative step count, or move the MPU6050 model to exercise its
   threshold-based step detection.
 - Hold the red **SOS** button for three seconds. The ESP32 lights the LED,
-  sounds the buzzer, uploads a fresh sample if credentials and Wi-Fi work, and
-  requests nearby doctors using the fixed demo coordinates.
+  sounds the buzzer and sends a BLE SOS event.
+- Turn the ECG/EKG potentiometer to change the virtual waveform.
+- Press the virtual X-ray button to run the demo status flow. It does not
+  produce an X-ray image or diagnostic result.
 - In the signed-in mobile app, open **Health** and select the same family
   member. New readings appear automatically while the screen is open; each
   **Step test** press should update the displayed count within a few seconds.

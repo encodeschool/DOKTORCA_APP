@@ -28,8 +28,12 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location helps find nearby doctors and clinics.</string>
-	<key>NSHealthShareUsageDescription</key>
-	<string>Salomat reads your steps and recorded heart-rate data to show daily activity and trends.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Salomat uses your phone's motion sensor to count steps on this device.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Salomat uses Bluetooth to connect to your health band and read live wellness measurements.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>Salomat uses Bluetooth to connect to your health band and read live wellness measurements.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

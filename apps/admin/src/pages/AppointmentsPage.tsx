@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useI18n } from "../i18n";
 import { api, Appointment, PrescriptionItem, VisitSummary } from "../services/api";
+import MedicationNameInput from "../components/MedicationNameInput";
 
 const EMPTY_MEDICATION: PrescriptionItem = {
   name: "",
@@ -328,11 +329,13 @@ export default function AppointmentsPage() {
                           aria-label={`${t("removeMedication")} ${index + 1}`}
                           disabled={summary.prescription!.items.length === 1}
                           onClick={() => removeMedication(index)}>×</button>
-                        <label className="directory-field prescription-item-name">
-                          <span>{t("medicationName")}</span>
-                          <input required maxLength={150} value={item.name}
-                            onChange={(event) => updateMedication(index, "name", event.target.value)} />
-                        </label>
+                        <MedicationNameInput
+                          className="prescription-item-name"
+                          label={t("medicationName")}
+                          required
+                          value={item.name}
+                          onChange={(value) => updateMedication(index, "name", value)}
+                        />
                         <div className="prescription-item-fields">
                           <label className="directory-field">
                             <span>{t("dose")}</span>

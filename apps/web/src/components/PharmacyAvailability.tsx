@@ -1,0 +1,280 @@
+import { useEffect, useMemo, useState } from "react";
+import { FiClock, FiMapPin, FiNavigation, FiX } from "react-icons/fi";
+import MapView, { MapMarker } from "./MapView";
+import { useI18n } from "../i18n";
+import { api, PharmacyCatalogOffer } from "../services/api";
+
+interface Props {
+  medicine: string;
+  onClose: () => void;
+}
+
+interface ResolvedOffer extends PharmacyCatalogOffer {
+  mapLatitude: number | null;
+  mapLongitude: number | null;
+  calculatedDistanceKm: number | null;
+}
+
+type SortMode = "PRICE" | "NEAREST";
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const radians = (value: number) => value * Math.PI / 180;
+  const dLat = radians(lat2 - lat1);
+  const dLon = radians(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function destination(offer: PharmacyCatalogOffer): string {
+  return [offer.pharmacyName, offer.pharmacyAddress, offer.pharmacyCity, "Uzbekistan"]
+    .filter(Boolean).join(", ");
+}
+
+function mapsUrl(offer: ResolvedOffer, provider: "google" | "yandex"): string {
+  const place = offer.mapLatitude !== null && offer.mapLongitude !== null
+    ? `${offer.mapLatitude},${offer.mapLongitude}`
+    : destination(offer);
+  if (provider === "google") {
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`;
+  }
+  return `https://yandex.com/maps/?rtext=~${encodeURIComponent(place)}&rtt=auto`;
+}
+
+function formatPrice(price: number, locale: string): string {
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(price)} UZS`;
+}
+
+export default function PharmacyAvailability({ medicine, onClose }: Props) {
+  const { t, lang } = useI18n();
+  const [offers, setOffers] = useState<ResolvedOffer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [geocoding, setGeocoding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [locationMessage, setLocationMessage] = useState<string | null>(null);
+  const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [sortMode, setSortMode] = useState<SortMode>("PRICE");
+  const [retryCount, setRetryCount] = useState(0);
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      setError(null);
+      let currentLocation: { latitude: number; longitude: number } | null = null;
+      if (navigator.geolocation) {
+        try {
+          currentLocation = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(
+              ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude }),
+              reject,
+              { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
+            );
+          });
+        } catch {
+          if (active) setLocationMessage(t("pharmacyLocationUnavailable"));
+        }
+      } else {
+        setLocationMessage(t("pharmacyLocationUnavailable"));
+      }
+      if (!active) return;
+      setLocation(currentLocation);
+      setSortMode(currentLocation ? "NEAREST" : "PRICE");
+
+      try {
+        const catalog = await api.pharmacyCatalog(
+          medicine,
+          currentLocation?.latitude,
+          currentLocation?.longitude,
+          60,
+        );
+        if (!active) return;
+        const mapped: ResolvedOffer[] = catalog.map((offer) => ({
+          ...offer,
+          mapLatitude: offer.latitude ?? null,
+          mapLongitude: offer.longitude ?? null,
+          calculatedDistanceKm: offer.distanceKm ?? null,
+        }));
+        setOffers(mapped);
+        setLoading(false);
+
+        setGeocoding(true);
+        for (let index = 0; index < mapped.length && index < 12; index += 1) {
+          const offer = mapped[index];
+          if (offer.mapLatitude !== null && offer.mapLongitude !== null) continue;
+          const address = destination(offer);
+          if (!offer.pharmacyAddress && !offer.pharmacyCity) continue;
+          try {
+            const results = await api.geocode(address);
+            if (!active) return;
+            const result = results[0];
+            if (!result) continue;
+            setOffers((current) => current.map((item) => item.source === offer.source
+              && item.sourceProductId === offer.sourceProductId
+              && item.pharmacyName === offer.pharmacyName
+              && item.pharmacyAddress === offer.pharmacyAddress
+              ? {
+                ...item,
+                mapLatitude: result.latitude,
+                mapLongitude: result.longitude,
+                calculatedDistanceKm: currentLocation
+                  ? haversineKm(currentLocation.latitude, currentLocation.longitude,
+                    result.latitude, result.longitude)
+                  : item.calculatedDistanceKm,
+              }
+              : item));
+          } catch {
+            if (active) setLocationMessage(t("pharmacyMapPartial"));
+          }
+        }
+      } catch (requestError: unknown) {
+        if (active) {
+          const message = typeof requestError === "object" && requestError !== null
+            && "message" in requestError && typeof requestError.message === "string"
+            ? requestError.message : t("requestFailed");
+          setError(message);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+          setGeocoding(false);
+        }
+      }
+    }
+
+    void load();
+    return () => { active = false; };
+  }, [medicine, retryCount, t]);
+
+  const orderedOffers = useMemo(() => [...offers].sort((a, b) => {
+    if (sortMode === "NEAREST" && location) {
+      const byDistance = (a.calculatedDistanceKm ?? Number.POSITIVE_INFINITY)
+        - (b.calculatedDistanceKm ?? Number.POSITIVE_INFINITY);
+      if (Number.isFinite(byDistance) && byDistance !== 0) return byDistance;
+    }
+    return a.price - b.price;
+  }), [offers, sortMode, location]);
+  const cheapest = offers.reduce<ResolvedOffer | null>(
+    (best, offer) => !best || offer.price < best.price ? offer : best, null);
+  const closest = location ? offers.reduce<ResolvedOffer | null>(
+    (best, offer) => offer.calculatedDistanceKm !== null
+      && (!best || offer.calculatedDistanceKm < (best.calculatedDistanceKm ?? Number.POSITIVE_INFINITY))
+      ? offer : best, null) : null;
+  const mappedOffers = orderedOffers.filter((offer) => offer.mapLatitude !== null && offer.mapLongitude !== null);
+  const canSortByDistance = Boolean(location && offers.some((offer) => offer.calculatedDistanceKm !== null));
+  const mapCenter = closest
+    ? [closest.mapLatitude!, closest.mapLongitude!] as [number, number]
+    : mappedOffers.length
+      ? [mappedOffers[0].mapLatitude!, mappedOffers[0].mapLongitude!] as [number, number]
+      : null;
+  const markers: MapMarker[] = mappedOffers.map((offer) => ({
+    id: `${offer.source}-${offer.sourceProductId}-${offer.pharmacyName}`,
+    lat: offer.mapLatitude!,
+    lon: offer.mapLongitude!,
+    label: offer.pharmacyName,
+    color: "#0c8176",
+    kind: "pharmacy",
+    popup: <><strong>{offer.pharmacyName}</strong><br />{formatPrice(offer.price, lang)}</>,
+  }));
+  const mapTarget = orderedOffers[0];
+
+  return (
+    <div className="pharmacy-dialog-backdrop" role="presentation" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose();
+    }}>
+      <section className="pharmacy-dialog" role="dialog" aria-modal="true"
+        aria-labelledby="pharmacy-dialog-title">
+        <header className="pharmacy-dialog-header">
+          <div>
+            <p>{t("pharmacyAvailabilityEyebrow")}</p>
+            <h2 id="pharmacy-dialog-title">{medicine}</h2>
+          </div>
+          <button type="button" className="pharmacy-dialog-close" onClick={onClose}
+            aria-label={t("close")}><FiX aria-hidden="true" /></button>
+        </header>
+        <p className="pharmacy-dialog-note">{t("pharmacyAvailabilityNote")}</p>
+        {locationMessage && <p className="pharmacy-location-note" role="status">{locationMessage}</p>}
+        <div className="pharmacy-sort" aria-label={t("pharmacySort")}>
+          <button type="button" className={sortMode === "PRICE" || !canSortByDistance ? "active" : ""}
+            onClick={() => setSortMode("PRICE")}>{t("lowestPrice")}</button>
+          <button type="button" className={sortMode === "NEAREST" ? "active" : ""}
+            disabled={!canSortByDistance} onClick={() => setSortMode("NEAREST")}>{t("nearestPharmacy")}</button>
+        </div>
+        {loading ? (
+          <div className="pharmacy-availability-state" role="status">{t("pharmacyOffersLoading")}</div>
+        ) : error ? (
+          <div className="pharmacy-availability-state pharmacy-availability-error" role="alert">
+            <p>{error}</p><button type="button" onClick={() => setRetryCount((count) => count + 1)}>{t("retry")}</button>
+          </div>
+        ) : orderedOffers.length === 0 ? (
+          <div className="pharmacy-availability-state">
+            <h3>{t("noPharmacyOffers")}</h3>
+            <p>{t("noPharmacyOffersHint")}</p>
+          </div>
+        ) : (
+          <div className="pharmacy-dialog-content">
+            <section className="pharmacy-map-panel" aria-label={t("pharmacyMap")}>
+              {mapCenter ? (
+                <MapView center={mapCenter} markers={markers} />
+              ) : (
+                <iframe
+                  title={t("pharmacyMap")}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  src={`https://maps.google.com/maps?q=${encodeURIComponent(mapTarget ? destination(mapTarget) : medicine)}&output=embed`}
+                />
+              )}
+              {geocoding && <p className="pharmacy-map-status" role="status">{t("locatingPharmacies")}</p>}
+              {!mappedOffers.length && (
+                <p className="pharmacy-map-status">{t("pharmacyMapSearchFallback")}</p>
+              )}
+            </section>
+            <ol className="pharmacy-offer-list">
+              {orderedOffers.map((offer) => {
+                const isCheapest = cheapest?.sourceProductId === offer.sourceProductId
+                  && cheapest.pharmacyName === offer.pharmacyName;
+                const isClosest = closest?.sourceProductId === offer.sourceProductId
+                  && closest.pharmacyName === offer.pharmacyName;
+                return (
+                  <li key={`${offer.source}-${offer.sourceProductId}-${offer.pharmacyName}-${offer.pharmacyAddress}`}>
+                    <div className="pharmacy-offer-price">
+                      <strong>{formatPrice(offer.price, lang)}</strong>
+                      {isCheapest && <span className="pharmacy-offer-badge">{t("lowestPrice")}</span>}
+                      {isClosest && <span className="pharmacy-offer-badge pharmacy-offer-badge-near">
+                        {offer.calculatedDistanceKm?.toFixed(1)} km · {t("nearestPharmacy")}
+                      </span>}
+                    </div>
+                    <div className="pharmacy-offer-details">
+                      <h3>{offer.pharmacyName}</h3>
+                      <p><FiMapPin aria-hidden="true" />
+                        {[offer.pharmacyAddress, offer.pharmacyCity].filter(Boolean).join(", ") || t("addressUnavailable")}
+                      </p>
+                      {offer.openingHours && <p><FiClock aria-hidden="true" />{offer.openingHours}</p>}
+                      <div className="pharmacy-offer-actions">
+                        <a href={mapsUrl(offer, "google")} target="_blank" rel="noopener noreferrer">
+                          <FiNavigation aria-hidden="true" />Google Maps
+                        </a>
+                        <a href={mapsUrl(offer, "yandex")} target="_blank" rel="noopener noreferrer">
+                          <FiNavigation aria-hidden="true" />Yandex Maps
+                        </a>
+                        <span>{t("updated")} {new Date(offer.lastSeenAt).toLocaleString(lang)}</span>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

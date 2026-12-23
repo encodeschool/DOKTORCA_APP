@@ -1,9 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:health/health.dart';
 import 'package:home_widget/home_widget.dart';
+import 'package:pedometer/pedometer.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -55,7 +57,6 @@ class ActivitySnapshot {
 enum ActivityConnectResult {
   connected,
   permissionDenied,
-  healthConnectUnavailable,
 }
 
 class StepGoalPlanner {
@@ -106,118 +107,108 @@ class StepGoalPlanner {
 }
 
 class ActivityTrackingService {
-  ActivityTrackingService({Health? health}) : _health = health ?? Health();
+  static const _stepsConnectedKey = 'native_steps_connected';
+  static const _baselineKey = 'native_steps_boot_baseline';
+  static const _todayKey = 'native_steps_today';
+  static const _todayDateKey = 'native_steps_today_date';
+  static const _historyKey = 'native_steps_history';
 
-  static const _stepsConnectedKey = 'activity_steps_connected';
-  static const _pulseConnectedKey = 'activity_pulse_connected';
+  final _snapshots = StreamController<ActivitySnapshot>.broadcast();
+  StreamSubscription<StepCount>? _stepSubscription;
+  Map<String, int> _history = {};
+  int? _bootBaseline;
+  int _todaySteps = 0;
+  DateTime _todayDate = _dateOnly(DateTime.now());
+  bool _started = false;
 
-  final Health _health;
-  bool _configured = false;
-
-  Future<void> _configure() async {
-    if (_configured) return;
-    await _health.configure();
-    _configured = true;
-  }
-
-  Future<bool> isHealthConnectAvailable() => _health.isHealthConnectAvailable();
-
-  Future<void> installHealthConnect() => _health.installHealthConnect();
+  Stream<ActivitySnapshot> get snapshots => _snapshots.stream;
 
   Future<ActivityConnectResult> connect() async {
-    if (!await isHealthConnectAvailable()) {
-      return ActivityConnectResult.healthConnectUnavailable;
-    }
-    await _configure();
     if (Platform.isAndroid) {
-      final activityStatus = await Permission.activityRecognition.request();
-      if (!activityStatus.isGranted) {
-        return ActivityConnectResult.permissionDenied;
-      }
+      final status = await Permission.activityRecognition.request();
+      if (!status.isGranted) return ActivityConnectResult.permissionDenied;
     }
-
-    final stepsGranted = await _health.requestAuthorization(
-      [HealthDataType.STEPS],
-      permissions: [HealthDataAccess.READ],
-    );
-    if (!stepsGranted) return ActivityConnectResult.permissionDenied;
-
-    final pulseGranted = await _health.requestAuthorization(
-      [HealthDataType.HEART_RATE],
-      permissions: [HealthDataAccess.READ],
-    );
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool(_stepsConnectedKey, true);
-    await preferences.setBool(_pulseConnectedKey, pulseGranted);
-    if (Platform.isIOS) {
-      await HomeWidget.setAppGroupId(activityWidgetGroup);
-    }
+    await _start();
     return ActivityConnectResult.connected;
   }
 
   Future<ActivitySnapshot?> load() async {
     final preferences = await SharedPreferences.getInstance();
     if (!(preferences.getBool(_stepsConnectedKey) ?? false)) return null;
-    await _configure();
+    await _start();
+    return _buildSnapshot();
+  }
 
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final startOfRange = today.subtract(const Duration(days: 7));
-    final heartRateEnabled = preferences.getBool(_pulseConnectedKey) ?? false;
-    final pulseByDay = <DateTime, List<double>>{};
-    var latestPulseValue = 0.0;
-    DateTime? latestPulseAt;
-
-    if (heartRateEnabled) {
-      final pulseReadings = await _health.getHealthDataFromTypes(
-        startTime: startOfRange,
-        endTime: now,
-        types: [HealthDataType.HEART_RATE],
+  Future<void> _start() async {
+    if (_started) return;
+    _started = true;
+    final preferences = await SharedPreferences.getInstance();
+    _bootBaseline = preferences.getInt(_baselineKey);
+    _todaySteps = preferences.getInt(_todayKey) ?? 0;
+    final savedDate = preferences.getString(_todayDateKey);
+    _todayDate = savedDate == null
+        ? _dateOnly(DateTime.now())
+        : DateTime.parse(savedDate);
+    final historyJson = preferences.getString(_historyKey);
+    if (historyJson != null && historyJson.isNotEmpty) {
+      final decoded = jsonDecode(historyJson) as Map<String, dynamic>;
+      _history = decoded.map(
+        (key, value) => MapEntry(key, (value as num).toInt()),
       );
-      for (final reading in pulseReadings) {
-        final value = reading.value;
-        if (value is! NumericHealthValue) continue;
-        final pulse = value.numericValue.toDouble();
-        if (!pulse.isFinite || pulse <= 0) continue;
-        final date = DateTime(
-          reading.dateTo.year,
-          reading.dateTo.month,
-          reading.dateTo.day,
-        );
-        pulseByDay.putIfAbsent(date, () => []).add(pulse);
-        if (latestPulseAt == null || reading.dateTo.isAfter(latestPulseAt)) {
-          latestPulseAt = reading.dateTo;
-          latestPulseValue = pulse;
-        }
-      }
     }
-
-    final days = <ActivityDay>[];
-    for (var offset = 0; offset <= 7; offset++) {
-      final date = startOfRange.add(Duration(days: offset));
-      final end = date.isAtSameMomentAs(today)
-          ? now
-          : date.add(const Duration(days: 1));
-      final steps = await _health.getTotalStepsInInterval(date, end) ?? 0;
-      final pulseReadings = pulseByDay[date];
-      final averagePulse = pulseReadings == null || pulseReadings.isEmpty
-          ? null
-          : pulseReadings.reduce((a, b) => a + b) / pulseReadings.length;
-      days.add(ActivityDay(
-        date: date,
-        steps: steps,
-        averagePulse: averagePulse,
-      ));
-    }
-
-    final snapshot = ActivitySnapshot(
-      days: days,
-      syncedAt: now,
-      latestPulse: latestPulseAt == null ? null : latestPulseValue,
-      latestPulseAt: latestPulseAt,
+    _stepSubscription = Pedometer.stepCountStream.listen(
+      _onStepCount,
+      onError: (Object error, StackTrace stackTrace) {
+        _snapshots.addError(error, stackTrace);
+      },
     );
+  }
+
+  void _onStepCount(StepCount event) {
+    final now = DateTime.now();
+    final currentDate = _dateOnly(now);
+    if (currentDate != _todayDate) {
+      _history[_dateKey(_todayDate)] = _todaySteps;
+      _todayDate = currentDate;
+      _todaySteps = 0;
+      _bootBaseline = event.steps;
+    }
+    if (_bootBaseline == null || event.steps < _bootBaseline!) {
+      _bootBaseline = event.steps;
+      _todaySteps = 0;
+    } else {
+      _todaySteps = event.steps - _bootBaseline!;
+    }
+    unawaited(_persist());
+    unawaited(_emitSnapshot());
+  }
+
+  Future<void> _persist() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt(_baselineKey, _bootBaseline ?? 0);
+    await preferences.setInt(_todayKey, _todaySteps);
+    await preferences.setString(_todayDateKey, _todayDate.toIso8601String());
+    await preferences.setString(_historyKey, jsonEncode(_history));
+  }
+
+  Future<void> _emitSnapshot() async {
+    final snapshot = _buildSnapshot();
+    _snapshots.add(snapshot);
     await _updateWidget(snapshot);
-    return snapshot;
+  }
+
+  ActivitySnapshot _buildSnapshot() {
+    final now = DateTime.now();
+    final today = _dateOnly(now);
+    final days = <ActivityDay>[];
+    for (var offset = 7; offset >= 0; offset--) {
+      final date = today.subtract(Duration(days: offset));
+      final steps = date == today ? _todaySteps : _history[_dateKey(date)] ?? 0;
+      days.add(ActivityDay(date: date, steps: steps));
+    }
+    return ActivitySnapshot(days: days, syncedAt: now);
   }
 
   Future<void> _updateWidget(ActivitySnapshot snapshot) async {
@@ -250,4 +241,16 @@ class ActivityTrackingService {
       iOSName: activityIosWidget,
     );
   }
+
+  Future<void> dispose() async {
+    await _stepSubscription?.cancel();
+    _stepSubscription = null;
+    await _snapshots.close();
+  }
+
+  static DateTime _dateOnly(DateTime value) =>
+      DateTime(value.year, value.month, value.day);
+
+  static String _dateKey(DateTime value) =>
+      '${value.year}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 }

@@ -65,6 +65,7 @@ services:
       SMTP_STARTTLS: "${SMTP_STARTTLS:-true}"
       ADMIN_BASE_URL: "${ADMIN_BASE_URL:-http://localhost:3000}"
       SMS_GATEWAY_TOKEN: "${SMS_GATEWAY_TOKEN:-}"
+      OSON_APTEKA_SYNC_ENABLED: "${OSON_APTEKA_SYNC_ENABLED:-true}"
 
     ports:
       - "8080:8080"

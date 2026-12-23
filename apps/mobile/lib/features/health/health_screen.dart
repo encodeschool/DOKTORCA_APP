@@ -7,6 +7,7 @@ import '../../widgets/async_view.dart';
 import '../../widgets/glass_surface.dart';
 import '../../widgets/line_chart.dart';
 import 'activity_tracker_panel.dart';
+import 'wearable_band_panel.dart';
 
 const _vitalTypes = [
   'HEIGHT',
@@ -266,6 +267,8 @@ class _HealthScreenState extends State<HealthScreen> {
               heightCm: _latestMetric(selfGrowth, 'HEIGHT'),
               weightKg: _latestMetric(selfGrowth, 'WEIGHT'),
             ),
+            const SizedBox(height: 12),
+            const WearableBandPanel(),
             const SizedBox(height: 12),
             _WearableReadings(
               memberId: _memberId!,

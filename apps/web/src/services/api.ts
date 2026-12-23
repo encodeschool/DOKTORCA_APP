@@ -22,6 +22,26 @@ export interface NearbyPlace {
   id: number; type: string; name: string; address?: string; phone?: string; openingHours?: string;
   website?: string; email?: string; imageUrl?: string; latitude: number; longitude: number; distanceKm: number;
 }
+export interface PharmacyCatalogOffer {
+  source: string;
+  sourceProductId: string;
+  name: string;
+  manufacturer?: string | null;
+  imageUrl?: string | null;
+  productUrl: string;
+  price: number;
+  currency: string;
+  pharmacyName: string;
+  pharmacyAddress?: string | null;
+  pharmacyCity?: string | null;
+  openingHours?: string | null;
+  placeId?: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  distanceKm?: number | null;
+  available: boolean;
+  lastSeenAt: string;
+}
 export interface GeoResult { displayName: string; latitude: number; longitude: number }
 export interface Review { id: string; rating: number; comment?: string }
 export interface Appointment {
@@ -122,6 +142,14 @@ export const api = {
   specializations: () => get<string[]>("/doctors/specializations"),
   nearbyPlaces: (lat: number, lon: number, radius: number, type: string) =>
     get<NearbyPlace[]>(`/places/nearby?latitude=${lat}&longitude=${lon}&radius=${radius}&type=${type}`),
+  pharmacyCatalog: (query: string, latitude?: number, longitude?: number, limit = 50) => {
+    const params = new URLSearchParams({ query, limit: String(limit) });
+    if (latitude !== undefined && longitude !== undefined) {
+      params.set("latitude", String(latitude));
+      params.set("longitude", String(longitude));
+    }
+    return get<PharmacyCatalogOffer[]>(`/pharmacy-catalog?${params}`);
+  },
   geocode: (q: string) => get<GeoResult[]>(`/maps/geocode?q=${encodeURIComponent(q)}`),
   doctor: (id: number) => get<DoctorProfile>(`/doctors/${id}`),
   reviews: (id: number) => get<Review[]>(`/doctors/${id}/reviews`),

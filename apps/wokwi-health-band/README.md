@@ -1,6 +1,11 @@
 # SALOMAT wearable band — Wokwi + ESP32 + BLE + Flutter sample
 
-This project matches the supplied `diagram.json` and implements a development prototype for an ESP32 DevKit C v4. It reads a MAX30102 over I2C, reads an MPU6050 over I2C, counts movement-based steps plus a manual test-button step, provides a potentiometer BPM fallback, and exposes a custom BLE GATT service. The SOS button held for 3 seconds activates GPIO2 LED, GPIO27 buzzer, and a BLE SOS notification. Optional Wi-Fi API upload is retained for the existing Salomat demo API.
+This project implements a development prototype for an ESP32 DevKit C v4.
+It reads MAX30102 heart-rate/SpO2/temperature data, reads MPU6050 motion,
+counts movement-based steps, exposes a virtual ECG/EKG demo input, and
+provides a virtual X-ray demo status flow. The ESP32 is the BLE peripheral /
+GATT server; the phone is the central / GATT client. The SOS button held for
+3 seconds activates the LED, buzzer and BLE SOS notification.
 
 > **Prototype only:** this is not a medical device or emergency system. PPG/HRV/sleep/recovery algorithms are not clinically validated. The potentiometer-generated BPM and fixed 100% battery are simulated. Do not rely on SOS for emergency response.
 
@@ -12,7 +17,10 @@ The `diagram.json` in this archive is the wiring layout supplied in the conversa
 - 3V3 and GND: both sensors.
 - GPIO13: red SOS pushbutton to GND; hold 3 seconds.
 - GPIO14: green step-test pushbutton to GND.
-- GPIO34: potentiometer signal (BPM simulation fallback).
+- GPIO34: heart-rate fallback potentiometer.
+- GPIO35: virtual ECG/EKG waveform potentiometer.
+- GPIO32: virtual X-ray demo button.
+- GPIO33: virtual X-ray quality potentiometer.
 - GPIO2: 220-ohm resistor then LED anode; LED cathode to GND.
 - GPIO27: buzzer positive; buzzer negative to GND.
 
@@ -29,7 +37,13 @@ PlatformIO dependencies are declared in `platformio.ini`: NimBLE-Arduino, SparkF
 
 ## BLE profile
 
-The ESP32 is the BLE peripheral / GATT server; the phone is the central / GATT client. UUIDs and packet layout are in `mobile/flutter/lib/salomat_ble_protocol.dart` and `docs/BLE_INTEGRATION.md`. Live samples notify every 2 seconds. History is a 60-packet volatile RAM ring buffer. Control commands: `0x01` snapshot, `0x02` history, `0x03` ping. SOS characteristic notifies `1` after the 3-second hold and `0` after release.
+The ESP32 is the BLE peripheral / GATT server; the phone is the central /
+GATT client. UUIDs and packet layout are in `mobile/flutter/lib/salomat_ble_protocol.dart`
+and `docs/BLE_INTEGRATION.md`. Live protocol-v2 samples notify every 2 seconds.
+History is a 60-packet volatile RAM ring buffer. Control commands:
+`0x01` snapshot, `0x02` history, `0x03` ping, `0x04` virtual X-ray demo,
+`0x05` reset steps. SOS characteristic notifies `1` after the 3-second hold
+and `0` after release.
 
 ## Flutter integration
 
@@ -72,5 +86,6 @@ Copy `include/secrets.example.h` to `include/secrets.h`, then fill in a developm
 - Battery is hardcoded to 100%; add a fuel gauge and protected LiPo charging circuit.
 - No wall-clock sync exists; packet uptime is not UTC time.
 - SOS is a local demo alert plus BLE event, not a verified notification/dispatch flow.
-- HR/SpO2/HRV/sleep/recovery estimates need sensor validation and signal-quality algorithms.
+- HR/SpO2/temperature/ECG/EKG estimates need sensor validation and signal-quality algorithms.
+- The virtual X-ray flow is only a status demo; it does not produce or interpret X-ray images.
 - OTA signing, secure boot, flash encryption, privacy controls, and backend idempotency are still required.

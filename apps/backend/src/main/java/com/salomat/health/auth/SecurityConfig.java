@@ -33,7 +33,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/auth/**", "/api/v1/sms-gateway/**",
                         "/actuator/health", "/v3/api-docs/**", "/swagger-ui/**",
                         "/swagger-ui.html").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/doctors/**", "/api/v1/places/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/doctors/**", "/api/v1/places/**",
+                        "/api/v1/pharmacy-catalog", "/api/v1/pharmacy-catalog/**").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

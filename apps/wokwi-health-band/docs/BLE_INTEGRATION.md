@@ -1,153 +1,92 @@
-# Salomat BLE integration (protocol v1)
+# Salomat BLE integration (protocol v2)
 
-This project now exposes a custom Bluetooth Low Energy GATT service from the
-ESP32 firmware. The Flutter snippets in `mobile/flutter/lib/` are a transport
-and packet-decoding reference; they are not a complete mobile application and
-must be integrated into the existing app's state management, local database,
-permissions, and backend sync flow.
+The ESP32 is the BLE peripheral / GATT server and the phone is the central /
+GATT client. The peripheral advertises `SALOMAT-BAND` and the service UUID below.
 
 ## GATT profile
 
-The wristband is the BLE peripheral/GATT server. The phone is the central/GATT
-client. The peripheral advertises as `SALOMAT-BAND` and advertises the service
-UUID below.
-
-| Attribute | UUID | Properties | Meaning |
-|---|---|---|---|
-| Salomat Wearable Service | `7b7e0001-8f4a-4c2b-9d31-6a5e7f100001` | Primary service | Custom wearable service |
-| Live Measurement | `7b7e0002-8f4a-4c2b-9d31-6a5e7f100001` | Read, Notify | Latest 20-byte packet; periodic notifications every 2 seconds |
-| Control | `7b7e0003-8f4a-4c2b-9d31-6a5e7f100001` | Write, Write Without Response | One-byte commands |
-| History | `7b7e0004-8f4a-4c2b-9d31-6a5e7f100001` | Notify | Historical 20-byte packets after command `0x02` |
-| Battery | `7b7e0005-8f4a-4c2b-9d31-6a5e7f100001` | Read, Notify | Prototype currently reports a fixed 100% (no fuel gauge is wired) |
-| Device Info | `7b7e0006-8f4a-4c2b-9d31-6a5e7f100001` | Read | Firmware and protocol metadata |
-| SOS Event | `7b7e0007-8f4a-4c2b-9d31-6a5e7f100001` | Read, Notify | `1` while SOS is held after 3 seconds; `0` after release |
-
-### Control commands
-
-| Byte | Name | Result |
+| Attribute | UUID | Properties |
 |---|---|---|
-| `0x01` | Request snapshot | Sends one current packet on Live Measurement |
-| `0x02` | Request history | Streams retained packets oldest-to-newest on History |
-| `0x03` | Ping | Sends ASCII `PONG` on Live Measurement |
+| Salomat Wearable Service | `7b7e0001-8f4a-4c2b-9d31-6a5e7f100001` | Primary service |
+| Live Measurement | `7b7e0002-8f4a-4c2b-9d31-6a5e7f100001` | Read, Notify |
+| Control | `7b7e0003-8f4a-4c2b-9d31-6a5e7f100001` | Write, Write Without Response |
+| History | `7b7e0004-8f4a-4c2b-9d31-6a5e7f100001` | Notify |
+| Battery | `7b7e0005-8f4a-4c2b-9d31-6a5e7f100001` | Read, Notify |
+| Device Info | `7b7e0006-8f4a-4c2b-9d31-6a5e7f100001` | Read |
+| SOS Event | `7b7e0007-8f4a-4c2b-9d31-6a5e7f100001` | Read, Notify |
+| Virtual X-ray status | `7b7e0008-8f4a-4c2b-9d31-6a5e7f100001` | Read, Notify |
 
-The history is a 60-packet ring buffer in RAM. With the current 2-second sample
-period it retains approximately two minutes. It is lost on reset or power loss.
-The phone should subscribe to History notifications before writing `0x02`.
+## Control commands
 
-## Binary packet v1
+| Byte | Result |
+|---|---|
+| `0x01` | Send one current snapshot on Live |
+| `0x02` | Stream the 60-packet history ring buffer |
+| `0x03` | Send `PONG` on Live |
+| `0x04` | Start the virtual X-ray demo scan |
+| `0x05` | Reset the in-memory step counter |
 
-All multi-byte integers are little-endian. Every measurement/history notification
-is exactly 20 bytes.
+## Binary packet v2
 
-| Offset | Size | Type | Field | Unit / meaning |
-|---:|---:|---|---|---|
-| 0 | 1 | `uint8` | protocolVersion | `1` |
-| 1 | 2 | `uint16` | sequence | Incrementing packet sequence (wraps at 65535) |
-| 3 | 4 | `uint32` | uptimeMs | Device uptime in milliseconds; not wall-clock time |
-| 7 | 1 | `uint8` | heartRateBpm | BPM; simulated when PPG beat detection is unavailable |
-| 8 | 4 | `uint32` | stepsToday | Current in-memory step count |
-| 12 | 2 | `int16` | accelXmg | Acceleration in milli-g |
-| 14 | 2 | `int16` | accelYmg | Acceleration in milli-g |
-| 16 | 2 | `int16` | accelZmg | Acceleration in milli-g |
-| 18 | 1 | `uint8` | batteryPercent | Fixed 100 in this prototype |
-| 19 | 1 | `uint8` | flags | bit 0: MAX3010x detected; bit 1: MPU6050 detected; bit 2: heart rate is synthetic/demo |
+Every Live or History notification is exactly 32 bytes. Multi-byte integers are
+little-endian.
 
-Do not infer a valid measurement from a numeric value alone. Check the flags and
-maintain data-quality metadata in the app. In particular, the current firmware
-falls back to a potentiometer-generated heart rate if no optical beat is found.
+| Offset | Size | Field |
+|---:|---:|---|
+| 0 | 1 | protocol version (`2`) |
+| 1 | 2 | sequence |
+| 3 | 4 | uptime milliseconds |
+| 7 | 1 | heart rate BPM |
+| 8 | 1 | SpO2 percent |
+| 9 | 2 | temperature in tenth-degrees Celsius |
+| 11 | 4 | steps today |
+| 15 | 2 | acceleration X in milli-g |
+| 17 | 2 | acceleration Y in milli-g |
+| 19 | 2 | acceleration Z in milli-g |
+| 21 | 1 | battery percent |
+| 22 | 2 | demo ECG/EKG millivolts |
+| 24 | 1 | virtual X-ray status |
+| 25 | 1 | virtual X-ray quality |
+| 26 | 1 | flags |
+| 27 | 5 | reserved |
 
-## Flutter integration
+Flags:
 
-Add the package to the existing Flutter app:
+- bit 0: MAX30102 detected
+- bit 1: MPU6050 detected
+- bit 2: heart rate fallback is synthetic
+- bit 3: ECG/EKG value is virtual demo input
+- bit 4: X-ray status is virtual demo data
 
-```bash
-flutter pub add flutter_blue_plus
-```
+The virtual X-ray characteristic sends 4 bytes:
 
-Use the supplied files:
+| Byte | Meaning |
+|---|---|
+| 0 | status: `0` idle, `1` scanning, `2` complete |
+| 1 | quality 0–100 |
+| 2 | reserved |
+| 3 | `1` = demo-only |
 
-- `mobile/flutter/lib/salomat_ble_protocol.dart` — UUIDs, command bytes, and
-  strict 20-byte packet decoder.
-- `mobile/flutter/lib/salomat_ble_service.dart` — scanning, connecting, GATT
-  discovery, notifications, snapshot/history commands, and disconnect cleanup.
+The virtual X-ray flow is deliberately not an X-ray image or diagnostic
+measurement. A wearable band cannot safely generate diagnostic X-rays. The
+Wokwi button/potentiometer only demonstrates a scan-status protocol for app
+integration. A real product must use a separate certified imaging system and
+clinical workflow.
 
-Example use:
+## Mobile app
 
-```dart
-final band = SalomatBleService();
-final results = await band.scan();
-if (results.isNotEmpty) {
-  await band.connect(results.first.device);
-  final subscription = band.measurements.listen((packet) {
-    // Persist packet locally before backend synchronization.
-    print('HR=${packet.heartRateBpm}, steps=${packet.stepsToday}');
-  });
-  await band.requestSnapshot();
-  // Later: await subscription.cancel(); await band.dispose();
-}
-```
+The production mobile app uses `lib/features/health/salomat_ble_protocol.dart`
+and `salomat_ble_service.dart`. The Wokwi project also contains matching
+reference files under `mobile/flutter/lib/`.
 
-Request platform permissions and follow the current `flutter_blue_plus`
-platform setup guide for your package version. Android 12+ requires runtime
-Nearby Devices permissions (`BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT`); older
-Android versions may require location permission for scanning. iOS requires a
-Bluetooth usage description in `Info.plist`. Do not request location unless
-needed by your product and disclosed to the user.
+The mobile app:
 
-## Recommended phone-to-backend flow
+1. Requests Bluetooth scan/connect permissions.
+2. Scans for the `SALOMAT-BAND` service UUID.
+3. Connects as the central and discovers the GATT profile.
+4. Subscribes to Live, History, SOS and virtual X-ray notifications.
+5. Decodes protocol v2 and displays steps, heart rate, SpO2, temperature,
+   ECG/EKG demo voltage, battery, SOS and virtual X-ray status.
 
-1. Subscribe to Live Measurement and History.
-2. Decode the 20-byte packet and reject unsupported protocol versions or bad
-   lengths.
-3. Track the sequence number and device identity; detect duplicates and gaps.
-4. Attach phone receive time. Device uptime is not a UTC timestamp.
-5. Persist the packet to SQLite/Drift first, with a pending-sync state.
-6. Upload batches over HTTPS to the authenticated backend when online.
-7. Mark records synced only after a successful server acknowledgement. Use
-   idempotency keys on the backend to avoid duplicates after retries.
-
-The current firmware's optional Wi-Fi upload is retained for the existing Wokwi
-Salomat API demonstration. It is separate from BLE and is not needed for the
-phone-mediated architecture above. Do not embed a production user's JWT in
-firmware.
-
-## Security and production gaps
-
-**This BLE prototype currently has no authenticated bonding/encryption or
-per-device identity provisioning.** It is suitable for development bench tests
-only. Before real-user use, add unique device credentials, authenticated BLE
-pairing/bonding, encrypted characteristics, secure enrollment/revocation,
-replay protection, signed OTA firmware, secure boot/flash protection where
-supported, and a threat model. Do not use a shared hard-coded passkey.
-
-Other limitations that remain intentionally visible:
-
-- The ESP32 prototype reports a fixed battery level; add a fuel gauge and
-  battery protection/charging design for hardware.
-- History is volatile RAM, not persistent flash.
-- No real-time clock/time synchronization is implemented.
-- The current SOS action is local demo alarm + existing doctor lookup, not a
-  verified emergency notification/dispatch workflow.
-- The current MAX30102 and MPU6050 algorithms are demonstration-level and not
-  validated for medical or wellness claims.
-- Wokwi simulation is useful for firmware builds and sensor-flow tests, but a
-  physical ESP32 is recommended for testing phone-to-band BLE discovery and
-  connection. Simulator BLE radio behavior may not expose a peripheral to a
-  physical phone in the same way as a real board.
-
-
-## Wiring used by `diagram.json`
-
-| ESP32 pin | Component | Purpose |
-|---|---|---|
-| GPIO21 / GPIO22 | MAX30102 + MPU6050 | Shared I2C SDA / SCL |
-| 3V3 / GND | Both sensors | Sensor power and common ground |
-| GPIO13 | Red pushbutton | SOS, hold for 3 seconds (active LOW) |
-| GPIO14 | Green pushbutton | Add one test step (active LOW) |
-| GPIO34 | Potentiometer SIG | Simulated BPM input if optical beat detection is unavailable |
-| GPIO2 | LED through 220 ohm resistor | SOS visual alarm |
-| GPIO27 | Buzzer | SOS audible demo alarm |
-
-The potentiometer is deliberately a simulation fallback, not a heart-rate sensor.
-The 100% battery value is also a placeholder because the diagram has no battery
-fuel-gauge circuit.
+The current prototype has no authenticated BLE pairing, secure enrollment,
+per-device identity or persistent history. It is for development only.

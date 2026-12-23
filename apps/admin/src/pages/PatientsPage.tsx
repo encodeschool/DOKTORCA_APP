@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n";
 import { api, Patient, PrescriptionItem, TimelineEvent } from "../services/api";
+import MedicationNameInput from "../components/MedicationNameInput";
 
 type PatientTab = "timeline" | "prescription";
 type TimelineState = "idle" | "loading" | "ready" | "consent" | "error";
@@ -411,12 +412,13 @@ export default function PatientsPage() {
                               aria-label={`${t("removeMedication")} ${index + 1}`}
                               onClick={() => removeMedication(index)}>×</button>
                           )}
-                          <label className="patient-form-field patient-medication-name">
-                            <span>{t("medicationName")}</span>
-                            <input required maxLength={150} value={medication.name}
-                              onChange={(event) => updateMedication(index, "name", event.target.value)}
-                              placeholder={t("medicationNameHint")} />
-                          </label>
+                          <MedicationNameInput
+                            className="patient-form-field patient-medication-name"
+                            label={t("medicationName")}
+                            required
+                            value={medication.name}
+                            onChange={(value) => updateMedication(index, "name", value)}
+                          />
                           <div className="patient-medication-grid">
                             <label className="patient-form-field">
                               <span>{t("dose")} <small>{t("optional")}</small></span>

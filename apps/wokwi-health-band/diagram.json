@@ -50,7 +50,38 @@
       "top": 480,
       "left": 300,
       "attrs": {
-        "value": "0.28"
+        "value": "0.28",
+        "label": "Heart-rate demo"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "ecgInput",
+      "top": 590,
+      "left": 300,
+      "attrs": {
+        "value": "0.5",
+        "label": "ECG / EKG demo"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "xrayScan",
+      "top": 700,
+      "left": 310,
+      "attrs": {
+        "color": "blue",
+        "label": "Virtual X-ray demo"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "xrayInput",
+      "top": 810,
+      "left": 300,
+      "attrs": {
+        "value": "0.75",
+        "label": "X-ray quality demo"
       }
     },
     {
@@ -81,166 +112,34 @@
     }
   ],
   "connections": [
-    [
-      "esp:21",
-      "pulse:SDA",
-      "green",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:22",
-      "pulse:SCL",
-      "yellow",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:3V3",
-      "pulse:VIN",
-      "red",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:GND.1",
-      "pulse:GND",
-      "black",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:21",
-      "motion:SDA",
-      "green",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:22",
-      "motion:SCL",
-      "yellow",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:3V3",
-      "motion:VCC",
-      "red",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:GND.1",
-      "motion:GND",
-      "black",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:13",
-      "sos:1.l",
-      "orange",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:GND.1",
-      "sos:2.l",
-      "black",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:14",
-      "walk:1.l",
-      "green",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:GND.1",
-      "walk:2.l",
-      "black",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:34",
-      "pulseInput:SIG",
-      "purple",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:3V3",
-      "pulseInput:VCC",
-      "red",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:GND.1",
-      "pulseInput:GND",
-      "black",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:2",
-      "ledResistor:1",
-      "orange",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "ledResistor:2",
-      "alertLed:A",
-      "red",
-      [
-        "h0"
-      ]
-    ],
-    [
-      "alertLed:C",
-      "esp:GND.1",
-      "black",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:27",
-      "buzzer:1",
-      "blue",
-      [
-        "v0"
-      ]
-    ],
-    [
-      "esp:GND.1",
-      "buzzer:2",
-      "black",
-      [
-        "v0"
-      ]
-    ]
+    ["esp:21", "pulse:SDA", "green", ["v0"]],
+    ["esp:22", "pulse:SCL", "yellow", ["v0"]],
+    ["esp:3V3", "pulse:VIN", "red", ["v0"]],
+    ["esp:GND.1", "pulse:GND", "black", ["v0"]],
+    ["esp:21", "motion:SDA", "green", ["v0"]],
+    ["esp:22", "motion:SCL", "yellow", ["v0"]],
+    ["esp:3V3", "motion:VCC", "red", ["v0"]],
+    ["esp:GND.1", "motion:GND", "black", ["v0"]],
+    ["esp:13", "sos:1.l", "orange", ["v0"]],
+    ["esp:GND.1", "sos:2.l", "black", ["v0"]],
+    ["esp:14", "walk:1.l", "green", ["v0"]],
+    ["esp:GND.1", "walk:2.l", "black", ["v0"]],
+    ["esp:34", "pulseInput:SIG", "purple", ["v0"]],
+    ["esp:3V3", "pulseInput:VCC", "red", ["v0"]],
+    ["esp:GND.1", "pulseInput:GND", "black", ["v0"]],
+    ["esp:35", "ecgInput:SIG", "cyan", ["v0"]],
+    ["esp:3V3", "ecgInput:VCC", "red", ["v0"]],
+    ["esp:GND.1", "ecgInput:GND", "black", ["v0"]],
+    ["esp:32", "xrayScan:1.l", "blue", ["v0"]],
+    ["esp:GND.1", "xrayScan:2.l", "black", ["v0"]],
+    ["esp:33", "xrayInput:SIG", "blue", ["v0"]],
+    ["esp:3V3", "xrayInput:VCC", "red", ["v0"]],
+    ["esp:GND.1", "xrayInput:GND", "black", ["v0"]],
+    ["esp:2", "ledResistor:1", "orange", ["v0"]],
+    ["ledResistor:2", "alertLed:A", "red", ["h0"]],
+    ["alertLed:C", "esp:GND.1", "black", ["v0"]],
+    ["esp:27", "buzzer:1", "blue", ["v0"]],
+    ["esp:GND.1", "buzzer:2", "black", ["v0"]]
   ],
   "dependencies": {}
 }

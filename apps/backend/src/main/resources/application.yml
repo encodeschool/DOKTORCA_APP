@@ -40,6 +40,14 @@ app:
     overpass-url: https://overpass-api.de/api/interpreter
     # OSM requires an identifying User-Agent with contact info. Change this to your own.
     user-agent: "${MAP_USER_AGENT:SalomatHealth/0.2 (contact: admin@example.com)}"
+  pharmacy-catalog:
+    sync-interval: ${PHARMACY_CATALOG_SYNC_INTERVAL:PT6H}
+    initial-delay: ${PHARMACY_CATALOG_INITIAL_DELAY:PT30S}
+    user-agent: ${PHARMACY_CATALOG_USER_AGENT:SalomatHealthCatalog/0.1}
+    oson:
+      enabled: ${OSON_APTEKA_SYNC_ENABLED:false}
+      max-products: ${OSON_APTEKA_MAX_PRODUCTS:20}
+      delay-millis: ${OSON_APTEKA_DELAY_MILLIS:1000}
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5174,http://localhost:5173,http://localhost:3000,http://localhost:3001}
   mail:

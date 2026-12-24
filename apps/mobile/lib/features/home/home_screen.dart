@@ -7,6 +7,7 @@ import '../../widgets/async_view.dart';
 import '../documents/documents_screen.dart';
 import '../emergency/emergency_screen.dart';
 import '../family/family_screen.dart';
+import '../health/wellness_home_panel.dart';
 import '../notifications/notifications_screen.dart';
 import '../prescriptions/prescriptions_screen.dart';
 import '../../widgets/glass_surface.dart';
@@ -67,6 +68,11 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (context, data) {
             final next = data['next'];
             final scheme = Theme.of(context).colorScheme;
+            final selfMembers = (data['family'] as List)
+                .cast<Map>()
+                .where((member) => member['relation'] == 'SELF')
+                .toList();
+            final selfMember = selfMembers.isEmpty ? null : selfMembers.first;
             return RefreshIndicator(
               onRefresh: () async {
                 _reload();
@@ -130,6 +136,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(16))),
                 ),
                 const SizedBox(height: 20),
+                if (selfMember != null) ...[
+                  WellnessHomePanel(memberId: selfMember['id'] as String),
+                  const SizedBox(height: 20),
+                ],
                 _HomeDashboard(
                   familyCount: (data['family'] as List).length,
                   appointments: data['appointments'] as List,

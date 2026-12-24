@@ -5,6 +5,7 @@ import com.salomat.health.family.FamilyService;
 import com.salomat.health.health.HealthDtos.*;
 import com.salomat.health.timeline.TimelineService;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.*;
 import org.springframework.http.HttpStatus;
@@ -51,10 +52,33 @@ public class HealthService {
         return measurements.save(m);
     }
 
-    @Transactional(readOnly = true)
-    public List<Point> series(String email, UUID memberId, MeasurementType type) {
+    @Transactional
+    public Measurement recordTodaySteps(String email, UUID memberId, int steps, Instant measuredAt) {
         family.requireOwned(email, memberId);
-        return toPoints(measurements.findByMemberIdAndTypeOrderByMeasuredAt(memberId, type));
+        var startOfDay = LocalDate.ofInstant(measuredAt, ZoneOffset.UTC)
+                .atStartOfDay(ZoneOffset.UTC)
+                .toInstant();
+        var endOfDay = startOfDay.plusSeconds(24 * 60 * 60);
+        var measurement = measurements
+                .findFirstByMemberIdAndTypeAndSourceAndMeasuredAtGreaterThanEqualAndMeasuredAtLessThanOrderByMeasuredAtDesc(
+                        memberId, MeasurementType.STEP_COUNT, "DEVICE_PEDOMETER", startOfDay, endOfDay)
+                .orElseGet(Measurement::new);
+        measurement.setMemberId(memberId);
+        measurement.setType(MeasurementType.STEP_COUNT);
+        measurement.setValue(steps);
+        measurement.setMeasuredAt(measuredAt);
+        measurement.setSource("DEVICE_PEDOMETER");
+        return measurements.save(measurement);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Point> series(String email, UUID memberId, MeasurementType type, Instant since) {
+        family.requireOwned(email, memberId);
+        var series = since == null
+                ? measurements.findByMemberIdAndTypeOrderByMeasuredAt(memberId, type)
+                : measurements.findByMemberIdAndTypeAndMeasuredAtGreaterThanEqualOrderByMeasuredAt(
+                        memberId, type, since);
+        return toPoints(series);
     }
 
     @Transactional(readOnly = true)

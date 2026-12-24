@@ -1,6 +1,7 @@
 package com.salomat.health.health;
 
 import com.salomat.health.health.HealthDtos.*;
+import java.time.Instant;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.List;
@@ -22,8 +23,15 @@ public class HealthController {
     }
 
     @GetMapping("/measurements")
-    public List<Point> series(Principal me, @PathVariable UUID memberId, @RequestParam MeasurementType type) {
-        return service.series(me.getName(), memberId, type);
+    public List<Point> series(Principal me, @PathVariable UUID memberId, @RequestParam MeasurementType type,
+                              @RequestParam(required = false) Instant since) {
+        return service.series(me.getName(), memberId, type, since);
+    }
+
+    @PutMapping("/steps/today")
+    public Measurement recordTodaySteps(Principal me, @PathVariable UUID memberId,
+                                        @Valid @RequestBody DailyStepsRequest req) {
+        return service.recordTodaySteps(me.getName(), memberId, req.steps(), Instant.now());
     }
 
     @GetMapping("/growth")

@@ -288,6 +288,21 @@ h2 { letter-spacing: -0.025em; }
   gap: 16px;
 }
 
+.wellness-admin {
+  margin-bottom: var(--space-8);
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.wellness-admin-heading h2 { margin: 0 0 var(--space-2); font-size: 20px; }
+.wellness-admin-heading p { max-width: 680px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.wellness-admin-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: var(--space-5); }
+.wellness-admin-metrics article { display: grid; min-height: 92px; align-content: space-between; gap: 12px; padding: var(--space-4); border-radius: 12px; background: var(--canvas); }
+.wellness-admin-metrics span { color: var(--muted); font-size: 12px; }
+.wellness-admin-metrics strong { font-size: clamp(20px, 3vw, 28px); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.wellness-admin-loading { margin: var(--space-5) 0 0; color: var(--muted); font-size: 13px; }
+
 .metric-row + .metric-row { border-top: 1px solid var(--line); }
 .metric-row strong { color: var(--teal); font-size: 20px; font-weight: 700; }
 
@@ -632,6 +647,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); }
   .language-picker select { min-height: 40px; padding: var(--space-2) var(--space-6) var(--space-2) var(--space-3); }
   .content { padding: var(--space-7) var(--space-5); }
   .overview-grid { grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); }
+  .wellness-admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .directory-layout { grid-template-columns: 1fr; }
   .appointment-board { grid-template-columns: 1fr; }
   .location-picker-heading { flex-direction: column; }
@@ -682,6 +698,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); }
   .prescription-form-section, .prescription-item-form { padding: var(--space-3); }
   .visit-prescription-summary { padding: var(--space-4); }
   .overview-grid { grid-template-columns: 1fr; }
+  .wellness-admin { padding: var(--space-4); }
+  .wellness-admin-metrics article { min-height: 82px; padding: var(--space-3); }
   .featured-metric { min-height: 180px; }
   .directory-fields { grid-template-columns: 1fr; }
   .onboarding-fields .location-picker, .onboarding-error, .onboarding-submit { grid-column: auto; }

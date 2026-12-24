@@ -13,6 +13,8 @@ public final class HealthDtos {
     public record MeasurementRequest(@NotNull MeasurementType type, @PositiveOrZero double value, Double value2, Instant measuredAt,
                                      String source) {}
 
+    public record DailyStepsRequest(@NotNull @PositiveOrZero Integer steps) {}
+
     public record Point(Instant at, double value, Double value2, String source) {}
 
     /** Series per type for charts, plus BMI computed from the latest height and weight. */

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import DashboardOverview from "../components/DashboardOverview";
+import WellnessProgress from "../components/WellnessProgress";
 import UzbekistanMap from "../components/UzbekistanMap";
 import { useI18n } from "../i18n";
 import { api, Appointment, JourneyStep, session } from "../services/api";
@@ -10,6 +11,7 @@ interface DashboardData {
   familyCount: number;
   prescriptionsCount: number;
   timelineCount: number;
+  selfMemberId: string | null;
 }
 
 function journeyTitle(title: string, t: ReturnType<typeof useI18n>["t"]) {
@@ -54,6 +56,7 @@ export default function HomePage() {
         familyCount: family.length,
         prescriptionsCount: prescriptions.length,
         timelineCount: timeline.length,
+        selfMemberId: family.find((member) => member.relation === "SELF")?.id ?? null,
       });
     }).catch(() => {
       setJourney([]);
@@ -358,6 +361,9 @@ export default function HomePage() {
           <span className="map-center"><img className="brand-mark-image" src="/salomat-mark.png" alt="" /></span>
         </div>
       </section>
+      {dashboard && (
+        <WellnessProgress memberId={dashboard.selfMemberId} />
+      )}
       {dashboard && (
         <DashboardOverview
           familyCount={dashboard.familyCount}

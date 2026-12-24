@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/api_client.dart';
 import '../../localization/strings.dart';
 import '../../widgets/glass_surface.dart';
 import '../../widgets/line_chart.dart';
@@ -13,10 +14,12 @@ class ActivityTrackerPanel extends StatefulWidget {
     super.key,
     required this.heightCm,
     required this.weightKg,
+    this.memberId,
   });
 
   final double? heightCm;
   final double? weightKg;
+  final String? memberId;
 
   @override
   State<ActivityTrackerPanel> createState() => _ActivityTrackerPanelState();
@@ -29,7 +32,11 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
   ActivitySnapshot? _snapshot;
   bool _loading = true;
   bool _connecting = false;
+  bool _syncing = false;
   String? _error;
+  int? _lastSyncedSteps;
+  int? _lastAttemptedSteps;
+  DateTime? _lastStepSyncAt;
 
   @override
   void initState() {
@@ -43,6 +50,7 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
           _loading = false;
           _error = null;
         });
+        unawaited(_syncSteps(snapshot));
       },
       onError: (Object error) {
         if (!mounted) return;
@@ -90,12 +98,42 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
         _snapshot = snapshot;
         _loading = false;
       });
+      if (snapshot != null) await _syncSteps(snapshot);
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _error = error.toString();
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _syncSteps(ActivitySnapshot snapshot) async {
+    if (widget.memberId == null || _syncing) return;
+    final lastSync = _lastStepSyncAt;
+    final lastAttemptedSteps = _lastAttemptedSteps;
+    if (_lastSyncedSteps == snapshot.todaySteps ||
+        (lastSync != null &&
+            lastAttemptedSteps != null &&
+            snapshot.syncedAt.difference(lastSync) <
+                const Duration(minutes: 5) &&
+            (snapshot.todaySteps - lastAttemptedSteps).abs() < 100)) {
+      return;
+    }
+    _syncing = true;
+    _lastStepSyncAt = snapshot.syncedAt;
+    _lastAttemptedSteps = snapshot.todaySteps;
+    try {
+      await ApiClient.instance.put(
+        '/family/${widget.memberId}/steps/today',
+        body: {'steps': snapshot.todaySteps},
+      );
+      _lastSyncedSteps = snapshot.todaySteps;
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message);
+    } finally {
+      _syncing = false;
     }
   }
 

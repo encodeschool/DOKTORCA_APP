@@ -50,6 +50,12 @@ export interface Appointment {
   memberId?: string | null; memberName?: string | null; memberRelation?: string | null;
 }
 export interface FamilyMember { id: string; fullName: string; relation: string; birthDate?: string }
+export type WellnessMeasurementType = "HEIGHT" | "WEIGHT" | "STEP_COUNT" | "WATER_ML";
+export interface HealthPoint { at: string; value: number }
+export interface GrowthResponse {
+  series: Partial<Record<"HEIGHT" | "WEIGHT", HealthPoint[]>>;
+  latestBmi: number | null;
+}
 export interface Prescription { id: string; issuedAt: string; items: { name: string; dose?: string; frequency?: string; duration?: string; instructions?: string }[] }
 export interface JourneyStep { title: string; subtitle: string; state: "DONE" | "CURRENT" | "TODO" }
 export interface AppNotification { id: string; type: string; title: string; body?: string | null; read: boolean; createdAt: string }
@@ -163,6 +169,14 @@ export const api = {
   prescriptions: () => get<Prescription[]>("/prescriptions/mine"),
   family: () => get<FamilyMember[]>("/family"),
   addMember: (fullName: string, relation: string) => post<FamilyMember>("/family", { fullName, relation }),
+  growth: (memberId: string) => get<GrowthResponse>(`/family/${memberId}/growth`),
+  measurements: (memberId: string, type: WellnessMeasurementType, since?: string) => {
+    const query = new URLSearchParams({ type });
+    if (since) query.set("since", since);
+    return get<HealthPoint[]>(`/family/${memberId}/measurements?${query}`);
+  },
+  addMeasurement: (memberId: string, type: WellnessMeasurementType, value: number) =>
+    post<void>(`/family/${memberId}/measurements`, { type, value }),
   timeline: (page = 0, memberId?: string) => {
     const query = new URLSearchParams({ page: String(page) });
     if (memberId) query.set("memberId", memberId);

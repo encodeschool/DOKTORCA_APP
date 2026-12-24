@@ -80,6 +80,12 @@ export interface VisitSummary {
 }
 export interface Patient { id: string; fullName: string; email: string }
 export interface AppNotification { id: string; type: string; title: string; body?: string; read: boolean; createdAt: string }
+export interface WellnessSummary {
+  recentlyActiveProfiles: number;
+  averageLatestBmi: number | null;
+  averageStepsToday: number | null;
+  averageWaterMlToday: number | null;
+}
 export interface ChatMessage { id: string; senderId: string; recipientId: string; body: string; sentAt: string }
 export interface TimelineEvent { id: string; type: string; title: string; details?: string; occurredAt: string }
 export interface PrescriptionItem { name: string; dose: string; frequency: string; duration: string; instructions: string }
@@ -160,6 +166,7 @@ export const api = {
   acceptDoctorInvitation: (token: string, password: string) =>
     post<Tokens>("/auth/accept-doctor-invitation", { token, password }),
   stats: () => get<Record<string, number>>("/admin/stats"),
+  wellnessSummary: () => get<WellnessSummary>("/admin/wellness-summary"),
   adminDoctors: () => get<ManagedDoctor[]>("/admin/doctors"),
   createDoctor: (doctor: NewDoctor) => post<ManagedDoctor>("/admin/doctors", doctor),
   doctorApplications: () => get<DoctorApplication[]>("/admin/doctor-applications"),

@@ -386,6 +386,52 @@ h2 { letter-spacing: -0.035em; }
 .dashboard-legend-done { background: var(--teal); }
 .dashboard-legend-current { background: var(--citron); }
 .dashboard-legend-todo { background: var(--line); }
+.wellness-progress { margin-top: var(--space-10); }
+.wellness-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: var(--space-4); }
+.wellness-heading h2 { margin: 0 0 var(--space-2); font-size: 26px; letter-spacing: -0.025em; }
+.wellness-heading > div > p { max-width: 620px; margin: 0; color: var(--muted); font-size: 14px; }
+.wellness-error { margin: 0; color: var(--danger); font-size: 13px; }
+.wellness-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(260px, .55fr); gap: 14px; }
+.wellness-body, .wellness-water { min-width: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.wellness-body { display: grid; grid-template-columns: minmax(120px, .42fr) minmax(0, 1fr); align-items: center; gap: 18px; padding: 18px; }
+.wellness-figure { display: grid; min-height: 250px; justify-items: center; align-content: center; gap: 8px; overflow: hidden; border-radius: 13px; background: #edf7fb; }
+.wellness-silhouette { width: min(100%, 132px); height: 205px; object-fit: contain; animation: wellness-body-enter 300ms ease both; }
+@keyframes wellness-body-enter { from { opacity: .35; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.wellness-bmi { padding: 4px 9px; border-radius: 999px; background: #fff; color: #315a79; font-size: 11px; font-weight: 750; }
+.wellness-body-details h3, .wellness-water h3 { margin: 0 0 5px; font-size: 18px; }
+.wellness-context, .wellness-water-copy > p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.wellness-measures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0 14px; }
+.wellness-measures span { display: grid; gap: 3px; color: var(--muted); font-size: 11px; }
+.wellness-measures strong { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
+.wellness-entry { display: flex; align-items: end; gap: 8px; margin-top: 9px; }
+.wellness-entry label { display: grid; min-width: 0; flex: 1; gap: 4px; color: var(--muted); font-size: 11px; }
+.wellness-entry input, .wellness-entry select { width: 100%; min-width: 0; min-height: 38px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; }
+.wellness-entry button, .wellness-water-copy button { min-height: 38px; padding: 8px 12px; border: 0; border-radius: 9px; background: var(--teal); color: #fff; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
+.wellness-entry button:disabled, .wellness-water-copy button:disabled { cursor: wait; opacity: .6; }
+.wellness-entry :focus-visible, .wellness-water-entry :focus-visible { outline: 3px solid #35b9e8; outline-offset: 2px; }
+.wellness-steps-entry label { max-width: 170px; }
+.wellness-water { display: flex; min-height: 250px; align-items: center; justify-content: space-between; gap: 10px; overflow: hidden; padding: 20px; background: #eaf8fd; }
+.wellness-water-copy { display: grid; justify-items: start; gap: 8px; }
+.wellness-water-copy > strong { color: #1b5979; font-size: 28px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.wellness-water-copy > span { color: #4a748a; font-size: 12px; }
+.wellness-water-entry { display: flex; align-items: end; gap: 7px; margin-top: 7px; }
+.wellness-water-entry label { display: grid; gap: 4px; color: #4a748a; font-size: 11px; }
+.wellness-water-entry input { width: 82px; min-height: 38px; padding: 7px 8px; border: 1px solid #b6dce9; border-radius: 9px; background: #fff; color: var(--ink); font: inherit; }
+.wellness-water-copy button { background: #168fc1; }
+.wellness-water-glass { width: 88px; height: 132px; flex: 0 0 auto; overflow: visible; }
+.wellness-water-fill { fill: #35bce9; transition: transform 650ms cubic-bezier(.2,.7,.25,1); }
+@media (max-width: 900px) { .wellness-layout { grid-template-columns: 1fr; } .wellness-water { min-height: 190px; } }
+@media (max-width: 520px) {
+  .wellness-heading { align-items: flex-start; flex-direction: column; }
+  .wellness-heading h2 { font-size: 23px; }
+  .wellness-body { grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 12px; }
+  .wellness-figure { min-height: 200px; }
+  .wellness-silhouette { width: 92px; height: 170px; }
+  .wellness-measures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wellness-steps-entry label { max-width: none; }
+  .wellness-water { min-height: 180px; padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .wellness-silhouette { animation: none; } .wellness-water-fill { transition: none; } }
 .regional-health-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; }
 .regional-health-note { flex: 0 0 auto; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; font-weight: 700; }
 .regional-health-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .65fr); gap: 16px; margin-top: var(--space-6); }

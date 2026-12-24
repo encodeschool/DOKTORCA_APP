@@ -79,6 +79,7 @@ class _HealthScreenState extends State<HealthScreen> {
       'members': members,
       'growth': growth,
       'selfGrowth': selfGrowth,
+      'selfMemberId': selfMember?['id'],
       'vaccines': vaccines,
       'journey': journey,
     };
@@ -264,6 +265,7 @@ class _HealthScreenState extends State<HealthScreen> {
             ),
             const SizedBox(height: 12),
             ActivityTrackerPanel(
+              memberId: data['selfMemberId'] as String?,
               heightCm: _latestMetric(selfGrowth, 'HEIGHT'),
               weightKg: _latestMetric(selfGrowth, 'WEIGHT'),
             ),

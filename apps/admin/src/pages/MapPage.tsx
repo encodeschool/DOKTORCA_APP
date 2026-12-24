@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { IconType } from "react-icons";
-import { FiActivity, FiBriefcase, FiHome, FiMapPin, FiPlusSquare, FiSearch, FiSliders, FiUser } from "react-icons/fi";
+import { FiActivity, FiBriefcase, FiHome, FiMapPin, FiNavigation, FiPlusSquare, FiSearch, FiSliders, FiUser } from "react-icons/fi";
 import DoctorCard from "../components/DoctorCard";
 import MapView, { MapMarker } from "../components/MapView";
 import MapPopupCard from "../components/MapPopupCard";
 import { useI18n } from "../i18n";
 import { api, NearbyDoctor, NearbyPlace, PlaceHit } from "../services/api";
 import { MAP_MARKER_KIND_BY_TYPE } from "../../../shared/mapMarkerKinds";
+import { getCurrentBrowserLocation, getShortestRoute, RoutePoint } from "../../../shared/routeService";
 
 const TYPES = ["DOCTORS", "CLINIC", "HOSPITAL", "LABORATORY", "PHARMACY"];
 const COLORS: Record<string, string> = { DOCTORS: "#0c8176", CLINIC: "#42a99d", HOSPITAL: "#b83c4a", LABORATORY: "#c58a1b", PHARMACY: "#64872e" };
@@ -33,9 +34,13 @@ export default function MapPage() {
   const [places, setPlaces] = useState<(NearbyPlace | PlaceHit)[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [route, setRoute] = useState<RoutePoint[] | null>(null);
+  const [routeError, setRouteError] = useState<string | null>(null);
+  const [routingId, setRoutingId] = useState<string | null>(null);
+  const [myLocation, setMyLocation] = useState<RoutePoint | null>(null);
 
   const load = useCallback(() => {
-    setLoading(true); setError(null);
+    setLoading(true); setError(null); setRoute(null);
     const [lat, lon] = center;
     let job: Promise<void>;
     if (type === "DOCTORS") {
@@ -71,6 +76,26 @@ export default function MapPage() {
     } catch (e) { setError((e as { message: string }).message); }
   }
 
+  async function showRoute(id: string, destination: RoutePoint) {
+    if (routingId !== null) return;
+    setRouteError(null);
+    setRoute(null);
+    setRoutingId(id);
+    let origin = myLocation;
+    try {
+      if (!origin) {
+        origin = await getCurrentBrowserLocation();
+        setMyLocation(origin);
+      }
+      setRoute(await getShortestRoute(origin, destination));
+      setPending(null);
+    } catch {
+      setRouteError(origin ? t("routeFailed") : t("routeLocationUnavailable"));
+    } finally {
+      setRoutingId(null);
+    }
+  }
+
   const markers: MapMarker[] = [
     ...doctors.map((doctor) => ({
       id: `d${doctor.id}`,
@@ -90,6 +115,10 @@ export default function MapPage() {
             <p>{doctor.distanceKm.toFixed(1)} km</p>
           </>}
           footer={<strong>{doctor.consultationPrice.toLocaleString()} UZS</strong>}
+          routeLabel={routingId === `d${doctor.id}` ? t("routeLoading") : t("route")}
+          routeLoading={routingId === `d${doctor.id}`}
+          routeDisabled={routingId !== null}
+          onRoute={() => { void showRoute(`d${doctor.id}`, [doctor.latitude, doctor.longitude]); }}
         />
       ),
     })),
@@ -114,9 +143,23 @@ export default function MapPage() {
             {"email" in place && place.email && <a href={`mailto:${place.email}`}>{place.email}</a>}
           </>}
           footer={<strong>{place.distanceKm.toFixed(1)} km</strong>}
+          routeLabel={routingId === `p${index}` ? t("routeLoading") : t("route")}
+          routeLoading={routingId === `p${index}`}
+          routeDisabled={routingId !== null}
+          onRoute={() => { void showRoute(`p${index}`, [place.latitude, place.longitude]); }}
         />
       ),
     })),
+    ...(myLocation ? [{
+      id: "my-location",
+      lat: myLocation[0],
+      lon: myLocation[1],
+      label: t("yourLocation"),
+      color: COLORS.DOCTORS,
+      kind: "doctor" as const,
+      isCurrentLocation: true,
+      popup: t("yourLocation"),
+    }] : []),
   ];
 
   return (
@@ -125,7 +168,7 @@ export default function MapPage() {
         <div className="admin-map-heading">
           <div>
             <h1>{t("map")}</h1>
-            <p>{markers.length} {t("results")}</p>
+            <p>{doctors.length + places.length} {t("results")}</p>
           </div>
           <select value={radius} onChange={(event) => setRadius(Number(event.target.value))} aria-label={t("radius")}>
             {[1, 5, 10, 25].map((value) => <option key={value} value={value}>{value} km</option>)}
@@ -141,13 +184,19 @@ export default function MapPage() {
           <button className="btn" type="submit"><FiSearch aria-hidden="true" />{t("search")}</button>
         </form>
         {error && <p className="error admin-map-message" role="alert">{error}</p>}
+        {routeError && <p className="error admin-map-message" role="alert">{routeError}</p>}
         {specializationError && <p className="error admin-map-message" role="alert">{specializationError}</p>}
         <div className="admin-map-results" aria-live="polite">
           {loading ? <p className="muted">{t("loading")}</p> : markers.length === 0 && !error ? <p className="muted">{t("empty")}</p> : (
             <>
               {doctors.map((doctor) => (
                 <div className="admin-map-result" key={doctor.id}>
-                  <DoctorCard doctor={doctor} />
+                  <DoctorCard
+                    doctor={doctor}
+                    routeLoading={routingId === `d${doctor.id}`}
+                    routeDisabled={routingId !== null}
+                    onRoute={() => { void showRoute(`d${doctor.id}`, [doctor.latitude, doctor.longitude]); }}
+                  />
                 </div>
               ))}
               {places.map((place, index) => (
@@ -158,7 +207,18 @@ export default function MapPage() {
                   {"phone" in place && place.phone && <p className="muted">{place.phone}</p>}
                   {"website" in place && place.website && <a href={place.website} target="_blank" rel="noreferrer">{place.website}</a>}
                   {"email" in place && place.email && <a href={`mailto:${place.email}`}>{place.email}</a>}
-                  <strong>{place.distanceKm.toFixed(1)} km</strong>
+                  <div className="admin-map-place-actions">
+                    <strong>{place.distanceKm.toFixed(1)} km</strong>
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      disabled={routingId !== null}
+                      onClick={() => { void showRoute(`p${index}`, [place.latitude, place.longitude]); }}
+                    >
+                      <FiNavigation aria-hidden="true" />
+                      {routingId === `p${index}` ? t("routeLoading") : t("route")}
+                    </button>
+                  </div>
                 </article>
               ))}
             </>
@@ -223,6 +283,7 @@ export default function MapPage() {
         <MapView
           center={center}
           markers={markers}
+          route={route}
           onMoved={(lat, lon) => {
             if (Math.abs(lat - center[0]) > 0.0001 || Math.abs(lon - center[1]) > 0.0001) setPending([lat, lon]);
           }}

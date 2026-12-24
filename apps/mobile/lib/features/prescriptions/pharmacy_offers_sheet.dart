@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
+import '../../core/route_service.dart';
 import '../../localization/strings.dart';
 import '../../widgets/glass_surface.dart';
 
@@ -21,14 +22,18 @@ class PharmacyOffersSheet extends StatefulWidget {
 
 class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
   final _api = ApiClient.instance;
+  final _mapController = MapController();
   List<_PharmacyOffer> _offers = const [];
   Position? _position;
+  List<LatLng> _route = const [];
+  String? _routingOfferKey;
   String? _error;
   String? _locationMessage;
   bool _loading = true;
   bool _locating = false;
   bool _geocoding = false;
   bool _sortNearest = false;
+  bool _mapReady = false;
 
   @override
   void initState() {
@@ -67,6 +72,8 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
       _loading = true;
       _error = null;
       _locationMessage = null;
+      _route = const [];
+      _mapReady = false;
     });
     try {
       final position = await _getPosition();
@@ -156,6 +163,7 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
       _position = position;
       _sortNearest = position != null;
       _offers = _withDistances(_offers, position);
+      _route = const [];
       _locating = false;
     });
   }
@@ -243,6 +251,87 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
           SnackBar(content: Text(Strings.t('mapOpenFailed'))),
         );
       }
+    }
+  }
+
+  String _offerKey(_PharmacyOffer offer) =>
+      '${offer.sourceProductId}-${offer.pharmacyName}';
+
+  Future<void> _routeToOffer(_PharmacyOffer offer) async {
+    if (_routingOfferKey != null) return;
+    setState(() {
+      _routingOfferKey = _offerKey(offer);
+      _route = const [];
+    });
+
+    Position? position = _position;
+    try {
+      position ??= await _getPosition();
+      if (position == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(Strings.t('routeLocationUnavailable'))),
+          );
+        }
+        return;
+      }
+
+      var destination = offer.latitude != null && offer.longitude != null
+          ? LatLng(offer.latitude!, offer.longitude!)
+          : null;
+      if (destination == null) {
+        final result = await _api.geocode(_destination(offer));
+        if (!mounted) return;
+        if (result is List && result.isNotEmpty) {
+          final first = Map<String, dynamic>.from(result.first as Map);
+          final latitude = (first['latitude'] as num?)?.toDouble();
+          final longitude = (first['longitude'] as num?)?.toDouble();
+          if (latitude != null && longitude != null) {
+            destination = LatLng(latitude, longitude);
+            setState(() {
+              _position = position;
+              _offers = _offers
+                  .map((item) => _offerKey(item) == _offerKey(offer)
+                      ? item.withLocation(
+                          latitude,
+                          longitude,
+                          _distanceKm(position!.latitude, position.longitude,
+                              latitude, longitude))
+                      : item)
+                  .toList();
+            });
+          }
+        }
+      }
+      if (destination == null) {
+        throw const FormatException('Could not locate this pharmacy.');
+      }
+
+      final path = await RouteService.shortestRoute(
+        LatLng(position.latitude, position.longitude),
+        destination,
+      );
+      if (!mounted) return;
+      setState(() {
+        _position = position;
+        _route = path;
+      });
+      if (_mapReady) {
+        _mapController.fitCamera(
+          CameraFit.bounds(
+            bounds: LatLngBounds.fromPoints(path),
+            padding: const EdgeInsets.all(36),
+          ),
+        );
+      }
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(Strings.t('routeFailed'))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _routingOfferKey = null);
     }
   }
 
@@ -374,11 +463,13 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
                                       child: SizedBox(
                                         height: 230,
                                         child: FlutterMap(
+                                          mapController: _mapController,
                                           options: MapOptions(
                                             initialCenter: LatLng(
                                                 center.latitude!,
                                                 center.longitude!),
                                             initialZoom: 12,
+                                            onMapReady: () => _mapReady = true,
                                           ),
                                           children: [
                                             TileLayer(
@@ -387,30 +478,76 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
                                               userAgentPackageName:
                                                   'uz.salomat.health',
                                             ),
+                                            if (_route.length > 1)
+                                              PolylineLayer(
+                                                polylines: [
+                                                  Polyline(
+                                                    points: _route,
+                                                    strokeWidth: 5,
+                                                    color: scheme.primary,
+                                                  ),
+                                                ],
+                                              ),
                                             MarkerLayer(
-                                              markers: located.map((offer) {
-                                                final isClosest =
-                                                    _closest == offer;
-                                                return Marker(
-                                                  point: LatLng(
-                                                      offer.latitude!,
-                                                      offer.longitude!),
-                                                  width: 42,
-                                                  height: 46,
-                                                  child: Tooltip(
-                                                    message:
-                                                        '${offer.pharmacyName} · ${_formatPrice(offer.price)}',
-                                                    child: Icon(
-                                                      Icons
-                                                          .local_pharmacy_rounded,
-                                                      size: isClosest ? 38 : 32,
-                                                      color: isClosest
-                                                          ? scheme.tertiary
-                                                          : scheme.primary,
+                                              markers: [
+                                                if (_position != null)
+                                                  Marker(
+                                                    point: LatLng(
+                                                        _position!.latitude,
+                                                        _position!.longitude),
+                                                    width: 34,
+                                                    height: 34,
+                                                    child: Container(
+                                                      decoration: BoxDecoration(
+                                                        shape: BoxShape.circle,
+                                                        color: scheme.primary
+                                                            .withAlpha(36),
+                                                        border: Border.all(
+                                                          color: Colors.white,
+                                                          width: 2,
+                                                        ),
+                                                      ),
+                                                      alignment:
+                                                          Alignment.center,
+                                                      child: Container(
+                                                        width: 13,
+                                                        height: 13,
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          shape:
+                                                              BoxShape.circle,
+                                                          color: scheme.primary,
+                                                          border: Border.all(
+                                                            color: Colors.white,
+                                                            width: 2,
+                                                          ),
+                                                        ),
+                                                      ),
                                                     ),
                                                   ),
-                                                );
-                                              }).toList(),
+                                                for (final offer in located)
+                                                  Marker(
+                                                    point: LatLng(
+                                                        offer.latitude!,
+                                                        offer.longitude!),
+                                                    width: 42,
+                                                    height: 46,
+                                                    child: Tooltip(
+                                                      message:
+                                                          '${offer.pharmacyName} · ${_formatPrice(offer.price)}',
+                                                      child: Icon(
+                                                        Icons
+                                                            .local_pharmacy_rounded,
+                                                        size: _closest == offer
+                                                            ? 38
+                                                            : 32,
+                                                        color: _closest == offer
+                                                            ? scheme.tertiary
+                                                            : scheme.primary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
                                             ),
                                             const SimpleAttributionWidget(
                                               source: Text(
@@ -517,6 +654,19 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
                   onPressed: () => _openDirections(offer, true),
                   icon: const Icon(Icons.directions_rounded, size: 17),
                   label: const Text('Yandex Maps'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _routingOfferKey == null
+                      ? () => _routeToOffer(offer)
+                      : null,
+                  icon: _routingOfferKey == _offerKey(offer)
+                      ? const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.directions_rounded, size: 17),
+                  label: Text(Strings.t('route')),
                 ),
               ],
             ),

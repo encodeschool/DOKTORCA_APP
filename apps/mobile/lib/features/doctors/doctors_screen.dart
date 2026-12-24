@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import '../../core/api_client.dart';
 import '../../core/config.dart';
+import '../../core/route_service.dart';
 import '../../core/theme.dart';
 import '../../localization/strings.dart';
 import '../../widgets/glass_surface.dart';
@@ -81,6 +82,9 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   _MapItem? _selectedItem;
   List<_MapItem> _items = const [];
   _LocationIssue? _locationIssue;
+  LatLng? _userLocation;
+  List<LatLng> _route = const [];
+  _MapItem? _routingItem;
   Future<List<_MapItem>>? _future;
   bool _mapReady = false;
   bool _locating = true;
@@ -153,6 +157,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
 
       final position = await Geolocator.getCurrentPosition();
       _center = LatLng(position.latitude, position.longitude);
+      _userLocation = _center;
       _locationIssue = null;
       _movedTo = null;
     } on Exception catch (error) {
@@ -208,9 +213,18 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
       _center = center;
       _movedTo = null;
       _selectedItem = null;
+      _route = const [];
       _load();
     });
     _moveCamera(center);
+  }
+
+  bool _isRouting(_MapItem item) {
+    final active = _routingItem;
+    return active != null &&
+        active.title == item.title &&
+        active.lat == item.lat &&
+        active.lon == item.lon;
   }
 
   void _load() {
@@ -383,6 +397,7 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     setState(() {
       _type = type;
       _selectedItem = null;
+      _route = const [];
       _load();
     });
   }
@@ -412,6 +427,41 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _routeTo(_MapItem item) async {
+    if (_routingItem != null) return;
+    setState(() {
+      _routingItem = item;
+      _route = const [];
+    });
+    try {
+      if (_userLocation == null) await _locate();
+      final origin = _userLocation;
+      if (origin == null) {
+        _showMessage(Strings.t('routeLocationUnavailable'));
+        return;
+      }
+      final route = await RouteService.shortestRoute(
+        origin,
+        LatLng(item.lat, item.lon),
+      );
+      if (!mounted) return;
+      setState(() {
+        _route = route;
+        _selectedItem = item;
+      });
+      _mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: LatLngBounds.fromPoints(route),
+          padding: const EdgeInsets.all(48),
+        ),
+      );
+    } on Exception catch (error) {
+      if (mounted) _showMessage('${Strings.t('routeFailed')} $error');
+    } finally {
+      if (mounted) setState(() => _routingItem = null);
+    }
   }
 
   void _showMessage(String message) {
@@ -618,14 +668,25 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'uz.salomat.health',
                   ),
+                  if (_route.length > 1)
+                    PolylineLayer(
+                      polylines: [
+                        Polyline(
+                          points: _route,
+                          strokeWidth: 5,
+                          color: AppTheme.teal,
+                        ),
+                      ],
+                    ),
                   MarkerLayer(
                     markers: [
-                      Marker(
-                        point: _center,
-                        width: 34,
-                        height: 34,
-                        child: _currentLocationMarker(),
-                      ),
+                      if (_userLocation != null)
+                        Marker(
+                          point: _userLocation!,
+                          width: 34,
+                          height: 34,
+                          child: _currentLocationMarker(),
+                        ),
                       for (final item in _items)
                         Marker(
                           point: LatLng(item.lat, item.lon),
@@ -1015,13 +1076,19 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
           doctor: item.doctor!,
           onTap: () => _moveCamera(LatLng(item.lat, item.lon)),
           onBook: () => _open(item),
+          onRoute: () => _routeTo(item),
+          routeLoading: _isRouting(item),
+          routeDisabled: _routingItem != null || _locating,
         ),
       );
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
       child: _placeCard(item,
-          onTap: () => _moveCamera(LatLng(item.lat, item.lon))),
+          onTap: () => _moveCamera(LatLng(item.lat, item.lon)),
+          onRoute: () => _routeTo(item),
+          routeLoading: _isRouting(item),
+          routeDisabled: _routingItem != null || _locating),
     );
   }
 
@@ -1093,12 +1160,21 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                       doctor: item.doctor!,
                       onTap: () => _selectItem(item),
                       onBook: () => _open(item),
+                      onRoute: () => _routeTo(item),
+                      routeLoading: _isRouting(item),
+                      routeDisabled: _routingItem != null || _locating,
                     ),
                   );
                 }
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: _placeCard(item, onTap: () => _selectItem(item)),
+                  child: _placeCard(
+                    item,
+                    onTap: () => _selectItem(item),
+                    onRoute: () => _routeTo(item),
+                    routeLoading: _isRouting(item),
+                    routeDisabled: _routingItem != null || _locating,
+                  ),
                 );
               },
               childCount: items.length + 1,
@@ -1122,7 +1198,13 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     }
   }
 
-  Widget _placeCard(_MapItem item, {required VoidCallback onTap}) {
+  Widget _placeCard(
+    _MapItem item, {
+    required VoidCallback onTap,
+    required VoidCallback onRoute,
+    required bool routeLoading,
+    required bool routeDisabled,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1174,12 +1256,33 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                '${item.distanceKm.toStringAsFixed(1)} ${Strings.t('km')}',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: AppTheme.teal,
-                      fontWeight: FontWeight.w700,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '${item.distanceKm.toStringAsFixed(1)} ${Strings.t('km')}',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: AppTheme.teal,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                  const SizedBox(height: 7),
+                  OutlinedButton.icon(
+                    onPressed: routeDisabled ? null : onRoute,
+                    icon: routeLoading
+                        ? const SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.directions_rounded, size: 16),
+                    label: Text(Strings.t('route')),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 9),
                     ),
+                  ),
+                ],
               ),
             ],
           ),

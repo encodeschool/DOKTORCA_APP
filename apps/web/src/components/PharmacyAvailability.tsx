@@ -3,6 +3,7 @@ import { FiClock, FiMapPin, FiNavigation, FiX } from "react-icons/fi";
 import MapView, { MapMarker } from "./MapView";
 import { useI18n } from "../i18n";
 import { api, PharmacyCatalogOffer } from "../services/api";
+import { getCurrentBrowserLocation, getShortestRoute, RoutePoint } from "../../../shared/routeService";
 
 interface Props {
   medicine: string;
@@ -55,6 +56,9 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
   const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [sortMode, setSortMode] = useState<SortMode>("PRICE");
   const [retryCount, setRetryCount] = useState(0);
+  const [route, setRoute] = useState<RoutePoint[] | null>(null);
+  const [routeError, setRouteError] = useState<string | null>(null);
+  const [routingId, setRoutingId] = useState<string | null>(null);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -184,7 +188,53 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
     kind: "pharmacy",
     popup: <><strong>{offer.pharmacyName}</strong><br />{formatPrice(offer.price, lang)}</>,
   }));
+  if (location) markers.push({
+    id: "my-location",
+    lat: location.latitude,
+    lon: location.longitude,
+    label: t("yourLocation"),
+    color: "#0c8176",
+    kind: "doctor" as const,
+    isCurrentLocation: true,
+    popup: t("yourLocation"),
+  });
   const mapTarget = orderedOffers[0];
+
+  async function showRoute(offer: ResolvedOffer) {
+    if (routingId !== null) return;
+    const id = `${offer.source}-${offer.sourceProductId}-${offer.pharmacyName}`;
+    setRoute(null);
+    setRouteError(null);
+    setRoutingId(id);
+    let origin: RoutePoint | null = location ? [location.latitude, location.longitude] : null;
+    try {
+      if (!origin) {
+        origin = await getCurrentBrowserLocation();
+        setLocation({ latitude: origin[0], longitude: origin[1] });
+      }
+
+      let destinationPoint: RoutePoint | null = offer.mapLatitude !== null && offer.mapLongitude !== null
+        ? [offer.mapLatitude, offer.mapLongitude]
+        : null;
+      if (!destinationPoint) {
+        const found = await api.geocode(destination(offer));
+        if (!found[0]) throw new Error("No matching pharmacy location was found.");
+        const geocodedPoint: RoutePoint = [found[0].latitude, found[0].longitude];
+        destinationPoint = geocodedPoint;
+        setOffers((current) => current.map((item) => item.source === offer.source
+          && item.sourceProductId === offer.sourceProductId
+          && item.pharmacyName === offer.pharmacyName
+          && item.pharmacyAddress === offer.pharmacyAddress
+          ? { ...item, mapLatitude: geocodedPoint[0], mapLongitude: geocodedPoint[1] }
+          : item));
+      }
+      setRoute(await getShortestRoute(origin, destinationPoint));
+    } catch {
+      setRouteError(origin ? t("routeFailed") : t("routeLocationUnavailable"));
+    } finally {
+      setRoutingId(null);
+    }
+  }
 
   return (
     <div className="pharmacy-dialog-backdrop" role="presentation" onMouseDown={(event) => {
@@ -223,7 +273,7 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
           <div className="pharmacy-dialog-content">
             <section className="pharmacy-map-panel" aria-label={t("pharmacyMap")}>
               {mapCenter ? (
-                <MapView center={mapCenter} markers={markers} />
+                <MapView center={mapCenter} markers={markers} route={route} />
               ) : (
                 <iframe
                   title={t("pharmacyMap")}
@@ -233,6 +283,7 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
                 />
               )}
               {geocoding && <p className="pharmacy-map-status" role="status">{t("locatingPharmacies")}</p>}
+              {routeError && <p className="pharmacy-map-status pharmacy-route-error" role="alert">{routeError}</p>}
               {!mappedOffers.length && (
                 <p className="pharmacy-map-status">{t("pharmacyMapSearchFallback")}</p>
               )}
@@ -265,6 +316,16 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
                         <a href={mapsUrl(offer, "yandex")} target="_blank" rel="noopener noreferrer">
                           <FiNavigation aria-hidden="true" />Yandex Maps
                         </a>
+                        <button
+                          type="button"
+                          className="pharmacy-route-action"
+                          onClick={() => { void showRoute(offer); }}
+                          disabled={routingId !== null}
+                        >
+                          <FiNavigation aria-hidden="true" />
+                          {routingId === `${offer.source}-${offer.sourceProductId}-${offer.pharmacyName}`
+                            ? t("routeLoading") : t("route")}
+                        </button>
                         <span>{t("updated")} {new Date(offer.lastSeenAt).toLocaleString(lang)}</span>
                       </div>
                     </div>

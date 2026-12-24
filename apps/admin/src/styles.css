@@ -894,6 +894,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); }
 .admin-map-result .card, .admin-map-place.card { padding: var(--space-4); border-radius: 13px; box-shadow: none; }
 .admin-map-result .card h3, .admin-map-place h2 { margin: var(--space-0) var(--space-0) var(--space-1); font-size: 15px; letter-spacing: -0.02em; }
 .admin-map-result .card p, .admin-map-place p { margin: var(--space-0) var(--space-0) var(--space-2); font-size: 12px; }
+.admin-map-place-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: var(--space-3); }
+.admin-map-place-actions .btn { min-height: 34px; gap: 6px; padding: var(--space-2) var(--space-3); font-size: 12px; }
+.admin-map-place-actions .btn svg { width: 14px; height: 14px; }
+.admin-doctor-card-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.admin-doctor-card-actions .btn { min-height: 34px; gap: 6px; padding: var(--space-2) var(--space-3); font-size: 12px; }
+.admin-doctor-card-actions .btn svg { width: 14px; height: 14px; }
 .doctor-card-title { display: flex; align-items: center; gap: 7px; }
 .doctor-card-title svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--teal); }
 .doctor-card-meta { display: grid; gap: 4px; }

@@ -10,6 +10,180 @@ import '../family/family_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../prescriptions/prescriptions_screen.dart';
 
+class EditProfileDialog extends StatefulWidget {
+  const EditProfileDialog({super.key, required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<EditProfileDialog> createState() => _EditProfileDialogState();
+}
+
+class _EditProfileDialogState extends State<EditProfileDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initialName);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(Strings.t('editProfile')),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 150,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.done,
+        decoration: InputDecoration(labelText: Strings.t('fullName')),
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (value) {
+          if (value.trim().isNotEmpty) {
+            Navigator.pop(context, value.trim());
+          }
+        },
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(Strings.t('cancel')),
+        ),
+        FilledButton(
+          onPressed: _controller.text.trim().isEmpty
+              ? null
+              : () => Navigator.pop(context, _controller.text.trim()),
+          child: Text(Strings.t('saveChanges')),
+        ),
+      ],
+    );
+  }
+}
+
+class ChangePasswordDialog extends StatefulWidget {
+  const ChangePasswordDialog({super.key});
+
+  @override
+  State<ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
+  final _currentPasswordController = TextEditingController();
+  final _newPasswordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: Text(Strings.t('changePassword')),
+      content: SizedBox(
+        width: 360,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(Strings.t('passwordChangeIntro')),
+                ),
+              ),
+              TextFormField(
+                controller: _currentPasswordController,
+                autofocus: true,
+                obscureText: true,
+                maxLength: 72,
+                textInputAction: TextInputAction.next,
+                decoration:
+                    InputDecoration(labelText: Strings.t('currentPassword')),
+                validator: (value) => value == null || value.isEmpty
+                    ? Strings.t('passwordRequired')
+                    : null,
+              ),
+              TextFormField(
+                controller: _newPasswordController,
+                obscureText: true,
+                maxLength: 72,
+                textInputAction: TextInputAction.next,
+                decoration:
+                    InputDecoration(labelText: Strings.t('newPassword')),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return Strings.t('passwordRequired');
+                  }
+                  if (value.length < 8) {
+                    return Strings.t('passwordTooShort');
+                  }
+                  if (value.length > 72) {
+                    return Strings.t('passwordTooLong');
+                  }
+                  return null;
+                },
+              ),
+              TextFormField(
+                controller: _confirmPasswordController,
+                obscureText: true,
+                maxLength: 72,
+                textInputAction: TextInputAction.done,
+                decoration:
+                    InputDecoration(labelText: Strings.t('confirmNewPassword')),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return Strings.t('passwordRequired');
+                  }
+                  if (value != _newPasswordController.text) {
+                    return Strings.t('passwordsDoNotMatch');
+                  }
+                  return null;
+                },
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  Strings.t('passwordLengthHint'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(Strings.t('cancel')),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState?.validate() ?? false) {
+              Navigator.pop(context, [
+                _currentPasswordController.text,
+                _newPasswordController.text,
+              ]);
+            }
+          },
+          child: Text(Strings.t('changePassword')),
+        ),
+      ],
+    );
+  }
+}
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.onSignedOut});
   final VoidCallback onSignedOut;
@@ -27,46 +201,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
   Future<void> _editProfile(Map<String, dynamic> profile) async {
-    final controller =
-        TextEditingController(text: profile['fullName'] as String? ?? '');
     final fullName = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(Strings.t('editProfile')),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLength: 150,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(labelText: Strings.t('fullName')),
-            onChanged: (_) => setDialogState(() {}),
-            onSubmitted: (value) {
-              if (value.trim().isNotEmpty) {
-                Navigator.pop(dialogContext, value.trim());
-              }
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(Strings.t('cancel')),
-            ),
-            FilledButton(
-              onPressed: controller.text.trim().isEmpty
-                  ? null
-                  : () => Navigator.pop(dialogContext, controller.text.trim()),
-              child: Text(Strings.t('saveChanges')),
-            ),
-          ],
-        ),
+      builder: (_) => EditProfileDialog(
+        initialName: profile['fullName'] as String? ?? '',
       ),
     );
-    if (fullName == null || !mounted) {
-      controller.dispose();
-      return;
-    }
+    if (fullName == null || !mounted) return;
 
     try {
       final updated = await ApiClient.instance.put(
@@ -85,120 +226,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.message)),
       );
-    } finally {
-      controller.dispose();
     }
   }
 
   Future<void> _changePassword() async {
-    final currentPasswordController = TextEditingController();
-    final newPasswordController = TextEditingController();
-    final confirmPasswordController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
     final passwords = await showDialog<List<String>>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        title: Text(Strings.t('changePassword')),
-        content: SizedBox(
-          width: 360,
-          child: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(Strings.t('passwordChangeIntro')),
-                  ),
-                ),
-                TextFormField(
-                  controller: currentPasswordController,
-                  autofocus: true,
-                  obscureText: true,
-                  maxLength: 72,
-                  textInputAction: TextInputAction.next,
-                  decoration:
-                      InputDecoration(labelText: Strings.t('currentPassword')),
-                  validator: (value) => value == null || value.isEmpty
-                      ? Strings.t('passwordRequired')
-                      : null,
-                ),
-                TextFormField(
-                  controller: newPasswordController,
-                  obscureText: true,
-                  maxLength: 72,
-                  textInputAction: TextInputAction.next,
-                  decoration:
-                      InputDecoration(labelText: Strings.t('newPassword')),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return Strings.t('passwordRequired');
-                    }
-                    if (value.length < 8) {
-                      return Strings.t('passwordTooShort');
-                    }
-                    if (value.length > 72) {
-                      return Strings.t('passwordTooLong');
-                    }
-                    return null;
-                  },
-                ),
-                TextFormField(
-                  controller: confirmPasswordController,
-                  obscureText: true,
-                  maxLength: 72,
-                  textInputAction: TextInputAction.done,
-                  decoration: InputDecoration(
-                      labelText: Strings.t('confirmNewPassword')),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return Strings.t('passwordRequired');
-                    }
-                    if (value != newPasswordController.text) {
-                      return Strings.t('passwordsDoNotMatch');
-                    }
-                    return null;
-                  },
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    Strings.t('passwordLengthHint'),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(Strings.t('cancel')),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState?.validate() ?? false) {
-                Navigator.pop(dialogContext, [
-                  currentPasswordController.text,
-                  newPasswordController.text,
-                ]);
-              }
-            },
-            child: Text(Strings.t('changePassword')),
-          ),
-        ],
-      ),
+      builder: (_) => const ChangePasswordDialog(),
     );
-    if (passwords == null || !mounted) {
-      currentPasswordController.dispose();
-      newPasswordController.dispose();
-      confirmPasswordController.dispose();
-      return;
-    }
+    if (passwords == null || !mounted) return;
 
     setState(() => _changingPassword = true);
     try {
@@ -222,9 +258,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 : Strings.t('passwordChangeFailed'))),
       );
     } finally {
-      currentPasswordController.dispose();
-      newPasswordController.dispose();
-      confirmPasswordController.dispose();
       if (mounted) setState(() => _changingPassword = false);
     }
   }

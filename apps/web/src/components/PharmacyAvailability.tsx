@@ -113,6 +113,7 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
         setGeocoding(true);
         for (let index = 0; index < mapped.length && index < 12; index += 1) {
           const offer = mapped[index];
+          if (offer.priceType === "PUBLIC_STARTING_PRICE") continue;
           if (offer.mapLatitude !== null && offer.mapLongitude !== null) continue;
           const address = destination(offer);
           if (!offer.pharmacyAddress && !offer.pharmacyCity) continue;
@@ -166,14 +167,16 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
     }
     return a.price - b.price;
   }), [offers, sortMode, location]);
-  const cheapest = offers.reduce<ResolvedOffer | null>(
+  const pharmacyOffers = orderedOffers.filter((offer) => offer.priceType === "PHARMACY_OFFER");
+  const referencePrices = orderedOffers.filter((offer) => offer.priceType === "PUBLIC_STARTING_PRICE");
+  const cheapest = pharmacyOffers.reduce<ResolvedOffer | null>(
     (best, offer) => !best || offer.price < best.price ? offer : best, null);
-  const closest = location ? offers.reduce<ResolvedOffer | null>(
+  const closest = location ? pharmacyOffers.reduce<ResolvedOffer | null>(
     (best, offer) => offer.calculatedDistanceKm !== null
       && (!best || offer.calculatedDistanceKm < (best.calculatedDistanceKm ?? Number.POSITIVE_INFINITY))
       ? offer : best, null) : null;
-  const mappedOffers = orderedOffers.filter((offer) => offer.mapLatitude !== null && offer.mapLongitude !== null);
-  const canSortByDistance = Boolean(location && offers.some((offer) => offer.calculatedDistanceKm !== null));
+  const mappedOffers = pharmacyOffers.filter((offer) => offer.mapLatitude !== null && offer.mapLongitude !== null);
+  const canSortByDistance = Boolean(location && pharmacyOffers.some((offer) => offer.calculatedDistanceKm !== null));
   const mapCenter = closest
     ? [closest.mapLatitude!, closest.mapLongitude!] as [number, number]
     : mappedOffers.length
@@ -183,7 +186,7 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
     id: `${offer.source}-${offer.sourceProductId}-${offer.pharmacyName}`,
     lat: offer.mapLatitude!,
     lon: offer.mapLongitude!,
-    label: offer.pharmacyName,
+    label: offer.pharmacyName ?? t("pharmacyAvailabilityEyebrow"),
     color: "#0c8176",
     kind: "pharmacy",
     popup: <><strong>{offer.pharmacyName}</strong><br />{formatPrice(offer.price, lang)}</>,
@@ -198,7 +201,7 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
     isCurrentLocation: true,
     popup: t("yourLocation"),
   });
-  const mapTarget = orderedOffers[0];
+  const mapTarget = pharmacyOffers[0];
 
   async function showRoute(offer: ResolvedOffer) {
     if (routingId !== null) return;
@@ -252,12 +255,14 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
         </header>
         <p className="pharmacy-dialog-note">{t("pharmacyAvailabilityNote")}</p>
         {locationMessage && <p className="pharmacy-location-note" role="status">{locationMessage}</p>}
-        <div className="pharmacy-sort" aria-label={t("pharmacySort")}>
-          <button type="button" className={sortMode === "PRICE" || !canSortByDistance ? "active" : ""}
-            onClick={() => setSortMode("PRICE")}>{t("lowestPrice")}</button>
-          <button type="button" className={sortMode === "NEAREST" ? "active" : ""}
-            disabled={!canSortByDistance} onClick={() => setSortMode("NEAREST")}>{t("nearestPharmacy")}</button>
-        </div>
+        {pharmacyOffers.length > 0 && (
+          <div className="pharmacy-sort" aria-label={t("pharmacySort")}>
+            <button type="button" className={sortMode === "PRICE" || !canSortByDistance ? "active" : ""}
+              onClick={() => setSortMode("PRICE")}>{t("lowestPrice")}</button>
+            <button type="button" className={sortMode === "NEAREST" ? "active" : ""}
+              disabled={!canSortByDistance} onClick={() => setSortMode("NEAREST")}>{t("nearestPharmacy")}</button>
+          </div>
+        )}
         {loading ? (
           <div className="pharmacy-availability-state" role="status">{t("pharmacyOffersLoading")}</div>
         ) : error ? (
@@ -270,69 +275,95 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
             <p>{t("noPharmacyOffersHint")}</p>
           </div>
         ) : (
-          <div className="pharmacy-dialog-content">
-            <section className="pharmacy-map-panel" aria-label={t("pharmacyMap")}>
-              {mapCenter ? (
-                <MapView center={mapCenter} markers={markers} route={route} />
-              ) : (
-                <iframe
-                  title={t("pharmacyMap")}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  src={`https://maps.google.com/maps?q=${encodeURIComponent(mapTarget ? destination(mapTarget) : medicine)}&output=embed`}
-                />
-              )}
-              {geocoding && <p className="pharmacy-map-status" role="status">{t("locatingPharmacies")}</p>}
-              {routeError && <p className="pharmacy-map-status pharmacy-route-error" role="alert">{routeError}</p>}
-              {!mappedOffers.length && (
-                <p className="pharmacy-map-status">{t("pharmacyMapSearchFallback")}</p>
-              )}
-            </section>
-            <ol className="pharmacy-offer-list">
-              {orderedOffers.map((offer) => {
-                const isCheapest = cheapest?.sourceProductId === offer.sourceProductId
-                  && cheapest.pharmacyName === offer.pharmacyName;
-                const isClosest = closest?.sourceProductId === offer.sourceProductId
-                  && closest.pharmacyName === offer.pharmacyName;
-                return (
-                  <li key={`${offer.source}-${offer.sourceProductId}-${offer.pharmacyName}-${offer.pharmacyAddress}`}>
-                    <div className="pharmacy-offer-price">
-                      <strong>{formatPrice(offer.price, lang)}</strong>
-                      {isCheapest && <span className="pharmacy-offer-badge">{t("lowestPrice")}</span>}
-                      {isClosest && <span className="pharmacy-offer-badge pharmacy-offer-badge-near">
-                        {offer.calculatedDistanceKm?.toFixed(1)} km · {t("nearestPharmacy")}
-                      </span>}
-                    </div>
-                    <div className="pharmacy-offer-details">
-                      <h3>{offer.pharmacyName}</h3>
-                      <p><FiMapPin aria-hidden="true" />
-                        {[offer.pharmacyAddress, offer.pharmacyCity].filter(Boolean).join(", ") || t("addressUnavailable")}
-                      </p>
-                      {offer.openingHours && <p><FiClock aria-hidden="true" />{offer.openingHours}</p>}
-                      <div className="pharmacy-offer-actions">
-                        <a href={mapsUrl(offer, "google")} target="_blank" rel="noopener noreferrer">
-                          <FiNavigation aria-hidden="true" />Google Maps
-                        </a>
-                        <a href={mapsUrl(offer, "yandex")} target="_blank" rel="noopener noreferrer">
-                          <FiNavigation aria-hidden="true" />Yandex Maps
-                        </a>
-                        <button
-                          type="button"
-                          className="pharmacy-route-action"
-                          onClick={() => { void showRoute(offer); }}
-                          disabled={routingId !== null}
-                        >
-                          <FiNavigation aria-hidden="true" />
-                          {routingId === `${offer.source}-${offer.sourceProductId}-${offer.pharmacyName}`
-                            ? t("routeLoading") : t("route")}
-                        </button>
+          <div className="pharmacy-availability-results">
+            {referencePrices.length > 0 && (
+              <section className="pharmacy-reference-section" aria-label={t("publicStartingPrices")}>
+                <h3>{t("publicStartingPrices")}</h3>
+                <p>{t("publicStartingPriceNote")}</p>
+                <ul className="pharmacy-reference-list">
+                  {referencePrices.map((offer) => (
+                    <li key={`${offer.source}-${offer.sourceProductId}`}>
+                      <div>
+                        <strong>{offer.name}</strong>
                         <span>{t("updated")} {new Date(offer.lastSeenAt).toLocaleString(lang)}</span>
                       </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
+                      <div>
+                        <strong>{t("fromPrice")} {formatPrice(offer.price, lang)}</strong>
+                        <a href={offer.productUrl} target="_blank" rel="noopener noreferrer">
+                          {t("viewOnOsonApteka")}
+                        </a>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {pharmacyOffers.length > 0 && (
+              <div className="pharmacy-dialog-content">
+                <section className="pharmacy-map-panel" aria-label={t("pharmacyMap")}>
+                  {mapCenter ? (
+                    <MapView center={mapCenter} markers={markers} route={route} />
+                  ) : (
+                    <iframe
+                      title={t("pharmacyMap")}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      src={`https://maps.google.com/maps?q=${encodeURIComponent(mapTarget ? destination(mapTarget) : medicine)}&output=embed`}
+                    />
+                  )}
+                  {geocoding && <p className="pharmacy-map-status" role="status">{t("locatingPharmacies")}</p>}
+                  {routeError && <p className="pharmacy-map-status pharmacy-route-error" role="alert">{routeError}</p>}
+                  {!mappedOffers.length && (
+                    <p className="pharmacy-map-status">{t("pharmacyMapSearchFallback")}</p>
+                  )}
+                </section>
+                <ol className="pharmacy-offer-list">
+                  {pharmacyOffers.map((offer) => {
+                    const isCheapest = cheapest?.sourceProductId === offer.sourceProductId
+                      && cheapest.pharmacyName === offer.pharmacyName;
+                    const isClosest = closest?.sourceProductId === offer.sourceProductId
+                      && closest.pharmacyName === offer.pharmacyName;
+                    return (
+                      <li key={`${offer.source}-${offer.sourceProductId}-${offer.pharmacyName}-${offer.pharmacyAddress}`}>
+                        <div className="pharmacy-offer-price">
+                          <strong>{formatPrice(offer.price, lang)}</strong>
+                          {isCheapest && <span className="pharmacy-offer-badge">{t("lowestPrice")}</span>}
+                          {isClosest && <span className="pharmacy-offer-badge pharmacy-offer-badge-near">
+                            {offer.calculatedDistanceKm?.toFixed(1)} km · {t("nearestPharmacy")}
+                          </span>}
+                        </div>
+                        <div className="pharmacy-offer-details">
+                          <h3>{offer.pharmacyName}</h3>
+                          <p><FiMapPin aria-hidden="true" />
+                            {[offer.pharmacyAddress, offer.pharmacyCity].filter(Boolean).join(", ") || t("addressUnavailable")}
+                          </p>
+                          {offer.openingHours && <p><FiClock aria-hidden="true" />{offer.openingHours}</p>}
+                          <div className="pharmacy-offer-actions">
+                            <a href={mapsUrl(offer, "google")} target="_blank" rel="noopener noreferrer">
+                              <FiNavigation aria-hidden="true" />Google Maps
+                            </a>
+                            <a href={mapsUrl(offer, "yandex")} target="_blank" rel="noopener noreferrer">
+                              <FiNavigation aria-hidden="true" />Yandex Maps
+                            </a>
+                            <button
+                              type="button"
+                              className="pharmacy-route-action"
+                              onClick={() => { void showRoute(offer); }}
+                              disabled={routingId !== null}
+                            >
+                              <FiNavigation aria-hidden="true" />
+                              {routingId === `${offer.source}-${offer.sourceProductId}-${offer.pharmacyName}`
+                                ? t("routeLoading") : t("route")}
+                            </button>
+                            <span>{t("updated")} {new Date(offer.lastSeenAt).toLocaleString(lang)}</span>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            )}
           </div>
         )}
       </section>

@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,8 +24,12 @@ public class HealthController {
     }
 
     @GetMapping("/measurements")
-    public List<Point> series(Principal me, @PathVariable UUID memberId, @RequestParam MeasurementType type,
-                              @RequestParam(required = false) Instant since) {
+    public List<Point> series(
+            Principal me,
+            @PathVariable UUID memberId,
+            @RequestParam MeasurementType type,
+            @RequestParam(required = false)
+                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant since) {
         return service.series(me.getName(), memberId, type, since);
     }
 

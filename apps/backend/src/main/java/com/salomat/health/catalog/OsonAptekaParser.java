@@ -2,6 +2,7 @@ package com.salomat.health.catalog;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,22 +23,50 @@ public class OsonAptekaParser {
     public List<ProductRef> parsePopularProducts(String html) {
         Document document = Jsoup.parse(html, ORIGIN);
         Map<String, ProductRef> products = new LinkedHashMap<>();
+        for (Element product : document.select("article.catalog-product")) {
+            Element link = product.selectFirst("a[href^=/pos-product/]");
+            if (link == null) {
+                continue;
+            }
+            ProductRef ref = parseProductRef(product, link);
+            if (ref != null) {
+                products.putIfAbsent(ref.sourceId(), ref);
+            }
+        }
         for (Element link : document.select("a[href^=/pos-product/]")) {
-            URI uri = URI.create(link.absUrl("href"));
-            if (!ORIGIN.equals(uri.getScheme() + "://" + uri.getAuthority())) {
-                continue;
-            }
-            String path = uri.getPath();
-            if (path == null || !path.startsWith("/pos-product/")) {
-                continue;
-            }
-            String sourceId = path.substring("/pos-product/".length());
-            if (!sourceId.isBlank()) {
-                String url = ORIGIN + path + "?region=ozbekiston-boylab";
-                products.putIfAbsent(sourceId, new ProductRef(sourceId, url));
+            ProductRef ref = parseProductRef(link, link);
+            if (ref != null) {
+                products.putIfAbsent(ref.sourceId(), ref);
             }
         }
         return List.copyOf(products.values());
+    }
+
+    private ProductRef parseProductRef(Element product, Element link) {
+        try {
+            URI uri = URI.create(link.absUrl("href"));
+            if (!ORIGIN.equals(uri.getScheme() + "://" + uri.getAuthority())) {
+                return null;
+            }
+            String path = uri.getPath();
+            if (path == null || !path.startsWith("/pos-product/")) {
+                return null;
+            }
+            String sourceId = path.substring("/pos-product/".length());
+            if (sourceId.isBlank()) {
+                return null;
+            }
+            Element title = product.selectFirst(".catalog-product__title-wrap h2");
+            Element image = product.selectFirst(".catalog-product__image img");
+            Element price = product.selectFirst(".catalog-product__price");
+            String name = title == null ? link.text().trim() : title.text().trim();
+            return new ProductRef(sourceId, name, null,
+                    image == null ? null : nonBlank(image.absUrl("src")),
+                    price == null ? null : parsePrice(price.text()),
+                    ORIGIN + path + "?region=ozbekiston-boylab");
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
     }
 
     public ProductPage parseProductPage(String sourceId, String url, String html) {
@@ -59,7 +88,7 @@ public class OsonAptekaParser {
                 offers.add(offer);
             }
         }
-        return new ProductPage(sourceId, name, null, imageUrl, url, List.copyOf(offers));
+        return new ProductPage(sourceId, name, null, imageUrl, null, url, List.copyOf(offers));
     }
 
     private Offer parseOffer(Element card, String productUrl) {
@@ -88,7 +117,7 @@ public class OsonAptekaParser {
 
         return new Offer(pharmacyId, pharmacyName, address, city, landmark, openingHours,
                 image == null ? null : nonBlank(image.absUrl("src")), pharmacyUrl,
-                price, productUrl);
+                price, productUrl, null);
     }
 
     private BigDecimal parsePrice(String text) {
@@ -124,12 +153,13 @@ public class OsonAptekaParser {
         return value == null || value.isBlank() ? null : value;
     }
 
-    public record ProductRef(String sourceId, String url) {}
+    public record ProductRef(String sourceId, String name, String manufacturer, String imageUrl,
+                             BigDecimal referencePrice, String url) {}
 
     public record ProductPage(String sourceId, String name, String manufacturer, String imageUrl,
-                              String sourceUrl, List<Offer> offers) {}
+                              BigDecimal referencePrice, String sourceUrl, List<Offer> offers) {}
 
     public record Offer(String pharmacySourceId, String pharmacyName, String address, String city,
                         String landmark, String openingHours, String imageUrl, String pharmacyUrl,
-                        BigDecimal price, String sourceUrl) {}
+                        BigDecimal price, String sourceUrl, OffsetDateTime sourceSyncedAt) {}
 }

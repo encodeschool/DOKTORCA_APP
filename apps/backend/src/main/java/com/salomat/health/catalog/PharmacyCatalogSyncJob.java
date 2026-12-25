@@ -19,23 +19,23 @@ public class PharmacyCatalogSyncJob {
 
     private final OsonAptekaParser parser;
     private final PharmacyCatalogRepository repository;
+    private final OsonAptekaCatalogService catalogService;
     private final RestClient http;
     private final boolean enabled;
     private final int maxProducts;
-    private final long delayMillis;
 
     public PharmacyCatalogSyncJob(
             OsonAptekaParser parser,
             PharmacyCatalogRepository repository,
+            OsonAptekaCatalogService catalogService,
             @Value("${app.pharmacy-catalog.oson.enabled:false}") boolean enabled,
             @Value("${app.pharmacy-catalog.oson.max-products:20}") int maxProducts,
-            @Value("${app.pharmacy-catalog.oson.delay-millis:1000}") long delayMillis,
             @Value("${app.pharmacy-catalog.user-agent:SalomatHealthCatalog/0.1}") String userAgent) {
         this.parser = parser;
         this.repository = repository;
+        this.catalogService = catalogService;
         this.enabled = enabled;
         this.maxProducts = Math.max(1, Math.min(maxProducts, 100));
-        this.delayMillis = Math.max(0, delayMillis);
 
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(client);
@@ -65,34 +65,13 @@ public class PharmacyCatalogSyncJob {
                 throw new IllegalStateException("Oson Apteka popular-products page contained no product links");
             }
 
-            int productsAttempted = 0;
-            for (OsonAptekaParser.ProductRef ref : productRefs) {
-                if (productsAttempted > 0) {
-                    pause();
-                }
-                productsAttempted++;
-                OsonAptekaParser.ProductPage product =
-                        parser.parseProductPage(ref.sourceId(), ref.url(), fetch(ref.url()));
-                if (product.offers().isEmpty()) {
-                    log.warn("Skipping Oson Apteka product {} because it has no published pharmacy offers",
-                            ref.sourceId());
-                    continue;
-                }
-
-                long productId = repository.saveProduct(product);
-                productsSeen++;
-                for (OsonAptekaParser.Offer offer : product.offers()) {
-                    long pharmacyId = repository.savePharmacy(offer);
-                    repository.saveOffer(productId, pharmacyId, offer.price(), offer.sourceUrl());
-                    offersSeen++;
-                }
-            }
+            OsonAptekaCatalogService.SyncCounts counts =
+                    catalogService.syncProducts(productRefs, 200, null, null);
+            productsSeen = counts.productsSeen();
+            offersSeen = counts.offersSeen();
             repository.completeSync(productsSeen, offersSeen);
             log.info("Oson Apteka catalog sync completed: {} products, {} offers", productsSeen, offersSeen);
-        } catch (RuntimeException | InterruptedException exception) {
-            if (exception instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-            }
+        } catch (RuntimeException exception) {
             String message = exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage();
             repository.failSync(productsSeen, offersSeen, message);
             log.error("Oson Apteka catalog sync failed after {} products and {} offers: {}",
@@ -108,9 +87,4 @@ public class PharmacyCatalogSyncJob {
         return new String(response, StandardCharsets.UTF_8);
     }
 
-    private void pause() throws InterruptedException {
-        if (delayMillis > 0) {
-            Thread.sleep(delayMillis);
-        }
-    }
 }

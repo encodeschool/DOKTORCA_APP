@@ -403,13 +403,9 @@ h2 { letter-spacing: -0.035em; }
 .wellness-measures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0 14px; }
 .wellness-measures span { display: grid; gap: 3px; color: var(--muted); font-size: 11px; }
 .wellness-measures strong { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
-.wellness-entry { display: flex; align-items: end; gap: 8px; margin-top: 9px; }
-.wellness-entry label { display: grid; min-width: 0; flex: 1; gap: 4px; color: var(--muted); font-size: 11px; }
-.wellness-entry input, .wellness-entry select { width: 100%; min-width: 0; min-height: 38px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; }
-.wellness-entry button, .wellness-water-copy button { min-height: 38px; padding: 8px 12px; border: 0; border-radius: 9px; background: var(--teal); color: #fff; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
-.wellness-entry button:disabled, .wellness-water-copy button:disabled { cursor: wait; opacity: .6; }
-.wellness-entry :focus-visible, .wellness-water-entry :focus-visible { outline: 3px solid #35b9e8; outline-offset: 2px; }
-.wellness-steps-entry label { max-width: 170px; }
+.wellness-water-copy button { min-height: 38px; padding: 8px 12px; border: 0; border-radius: 9px; background: var(--teal); color: #fff; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
+.wellness-water-copy button:disabled { cursor: wait; opacity: .6; }
+.wellness-water-entry :focus-visible { outline: 3px solid #35b9e8; outline-offset: 2px; }
 .wellness-water { display: flex; min-height: 250px; align-items: center; justify-content: space-between; gap: 10px; overflow: hidden; padding: 20px; background: #eaf8fd; }
 .wellness-water-copy { display: grid; justify-items: start; gap: 8px; }
 .wellness-water-copy > strong { color: #1b5979; font-size: 28px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
@@ -428,7 +424,6 @@ h2 { letter-spacing: -0.035em; }
   .wellness-figure { min-height: 200px; }
   .wellness-silhouette { width: 92px; height: 170px; }
   .wellness-measures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .wellness-steps-entry label { max-width: none; }
   .wellness-water { min-height: 180px; padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .wellness-silhouette { animation: none; } .wellness-water-fill { transition: none; } }
@@ -615,6 +610,16 @@ h2 { letter-spacing: -0.035em; }
 .pharmacy-sort button.active { border-color: var(--pine); background: var(--pine); color: #fff; }
 .pharmacy-sort button:disabled { opacity: .5; cursor: not-allowed; }
 .pharmacy-dialog-content { display: grid; min-height: 0; height: min(62vh, 610px); grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 16px; }
+.pharmacy-availability-results { display: grid; gap: 16px; min-height: 0; overflow-y: auto; }
+.pharmacy-reference-section { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.pharmacy-reference-section > h3 { margin: 0 0 5px; font-size: 15px; }
+.pharmacy-reference-section > p { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.pharmacy-reference-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pharmacy-reference-list li { display: flex; justify-content: space-between; gap: 14px; padding-top: 9px; border-top: 1px solid var(--line); }
+.pharmacy-reference-list li > div { display: grid; align-content: start; gap: 4px; }
+.pharmacy-reference-list li > div:last-child { justify-items: end; text-align: right; }
+.pharmacy-reference-list span { color: var(--muted); font-size: 11px; }
+.pharmacy-reference-list a { color: var(--pine); font-size: 12px; font-weight: 700; }
 .pharmacy-map-panel { position: relative; min-width: 0; min-height: 320px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--canvas); }
 .pharmacy-map-panel > .leaflet-map, .pharmacy-map-panel iframe { width: 100%; height: 100% !important; min-height: 320px; border: 0; }
 .pharmacy-map-status { position: absolute; right: 10px; bottom: 10px; left: 10px; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--muted); font-size: 11px; }
@@ -1111,7 +1116,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--teal); }
 .timeline-person-filter select { width: 100%; font-weight: 500; }
 .timeline-event-count { padding-bottom: var(--space-3); color: var(--muted); font-size: 12px; font-weight: 700; }
 .timeline-loading { padding: var(--space-14) var(--space-0); text-align: center; }
-.timeline-groups { max-width: 850px; margin: var(--space-0) auto; }
+.timeline-groups { margin: var(--space-0) auto; }
 .timeline-month { padding-top: var(--space-6); }
 .timeline-month > h2 { margin: var(--space-0) var(--space-0) var(--space-4) var(--space-14); color: var(--muted); font-size: 13px; font-weight: 750; letter-spacing: .02em; text-transform: capitalize; }
 .health-timeline { position: relative; margin: var(--space-0); padding: var(--space-0); list-style: none; }

@@ -60,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    const listPadding = EdgeInsets.fromLTRB(20, 20, 20, 0);
     return Scaffold(
       body: SafeArea(
         child: AsyncView<Map<String, dynamic>>(
@@ -77,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onRefresh: () async {
                 _reload();
               },
-              child: ListView(padding: const EdgeInsets.all(20), children: [
+              child: ListView(padding: listPadding, children: [
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16),
                   child: Row(children: [

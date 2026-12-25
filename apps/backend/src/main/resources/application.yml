@@ -47,7 +47,8 @@ app:
     oson:
       enabled: ${OSON_APTEKA_SYNC_ENABLED:false}
       max-products: ${OSON_APTEKA_MAX_PRODUCTS:20}
-      delay-millis: ${OSON_APTEKA_DELAY_MILLIS:1000}
+      authorization-header: ${OSON_APTEKA_AUTHORIZATION:}
+      cookie-header: ${OSON_APTEKA_COOKIE:}
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5174,http://localhost:5173,http://localhost:3000,http://localhost:3001}
   mail:

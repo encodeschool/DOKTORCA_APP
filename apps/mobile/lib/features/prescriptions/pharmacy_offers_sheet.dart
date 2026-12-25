@@ -101,6 +101,7 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
 
       for (var index = 0; index < offers.length && index < 12; index++) {
         final offer = offers[index];
+        if (offer.isReferencePrice) continue;
         if (offer.latitude != null && offer.longitude != null) continue;
         if ((offer.address ?? '').isEmpty && (offer.city ?? '').isEmpty) {
           continue;
@@ -213,13 +214,16 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
     return values;
   }
 
-  _PharmacyOffer? get _cheapest => _offers.isEmpty
-      ? null
-      : _offers.reduce((a, b) => a.price <= b.price ? a : b);
+  _PharmacyOffer? get _cheapest {
+    final pharmacyOffers = _offers.where((offer) => !offer.isReferencePrice);
+    if (pharmacyOffers.isEmpty) return null;
+    return pharmacyOffers.reduce((a, b) => a.price <= b.price ? a : b);
+  }
 
   _PharmacyOffer? get _closest {
     if (_position == null) return null;
-    final located = _offers.where((offer) => offer.distanceKm != null);
+    final located = _offers.where(
+        (offer) => !offer.isReferencePrice && offer.distanceKm != null);
     if (located.isEmpty) return null;
     return located.reduce((a, b) => a.distanceKm! <= b.distanceKm! ? a : b);
   }
@@ -339,7 +343,13 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final offers = _sortedOffers;
+    final offers = _sortedOffers
+        .where((offer) => !offer.isReferencePrice)
+        .toList();
+    final referencePrices = _offers
+        .where((offer) => offer.isReferencePrice)
+        .toList()
+      ..sort((a, b) => a.price.compareTo(b.price));
     final located = offers
         .where((offer) => offer.latitude != null && offer.longitude != null)
         .toList();
@@ -397,35 +407,36 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
                       style: text.bodySmall
                           ?.copyWith(color: scheme.error)),
                 ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  ChoiceChip(
-                    label: Text(Strings.t('lowestPrice')),
-                    selected: !_sortNearest || !canSortByDistance,
-                    onSelected: (_) => setState(() => _sortNearest = false),
-                  ),
-                  ChoiceChip(
-                    label: Text(Strings.t('nearestPharmacy')),
-                    selected: _sortNearest && canSortByDistance,
-                    onSelected: !canSortByDistance
-                        ? null
-                        : (_) => setState(() => _sortNearest = true),
-                  ),
-                  TextButton.icon(
-                    onPressed: _locating ? null : _refreshLocation,
-                    icon: _locating
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.my_location_rounded, size: 17),
-                    label: Text(Strings.t('useMyLocation')),
-                  ),
-                ],
-              ),
+              if (offers.isNotEmpty)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    ChoiceChip(
+                      label: Text(Strings.t('lowestPrice')),
+                      selected: !_sortNearest || !canSortByDistance,
+                      onSelected: (_) => setState(() => _sortNearest = false),
+                    ),
+                    ChoiceChip(
+                      label: Text(Strings.t('nearestPharmacy')),
+                      selected: _sortNearest && canSortByDistance,
+                      onSelected: !canSortByDistance
+                          ? null
+                          : (_) => setState(() => _sortNearest = true),
+                    ),
+                    TextButton.icon(
+                      onPressed: _locating ? null : _refreshLocation,
+                      icon: _locating
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                          : const Icon(Icons.my_location_rounded, size: 17),
+                      label: Text(Strings.t('useMyLocation')),
+                    ),
+                  ],
+                ),
               if (_loading || _geocoding)
                 const LinearProgressIndicator(minHeight: 2),
               const SizedBox(height: 10),
@@ -448,16 +459,58 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
                               ],
                             ),
                           )
-                        : offers.isEmpty
+                        : offers.isEmpty && referencePrices.isEmpty
                             ? Center(
-                                child: Text(
-                                  Strings.t('noPharmacyOffers'),
-                                  textAlign: TextAlign.center,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        Strings.t('noPharmacyOffers'),
+                                        textAlign: TextAlign.center,
+                                        style: text.titleSmall,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        Strings.t('pharmacyCatalogCoverageNote'),
+                                        textAlign: TextAlign.center,
+                                        style: text.bodySmall?.copyWith(
+                                            color: scheme.onSurfaceVariant),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               )
                             : ListView(
                                 children: [
-                                  if (located.isNotEmpty && center != null)
+                                  if (referencePrices.isNotEmpty) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 5),
+                                      child: Text(
+                                        Strings.t('publicStartingPrices'),
+                                        style: text.titleSmall?.copyWith(
+                                            fontWeight: FontWeight.w700),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: Text(
+                                        Strings.t('publicStartingPriceNote'),
+                                        style: text.bodySmall?.copyWith(
+                                            color: scheme.onSurfaceVariant),
+                                      ),
+                                    ),
+                                    for (final reference in referencePrices)
+                                      _offerTile(
+                                        reference,
+                                        isCheapest: false,
+                                        isClosest: false,
+                                      ),
+                                  ],
+                                  if (offers.isNotEmpty &&
+                                      located.isNotEmpty &&
+                                      center != null)
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(16),
                                       child: SizedBox(
@@ -557,7 +610,7 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
                                         ),
                                       ),
                                     )
-                                  else
+                                  else if (offers.isNotEmpty)
                                     GlassSurface(
                                       padding: const EdgeInsets.all(14),
                                       child: Row(
@@ -574,13 +627,15 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
                                         ],
                                       ),
                                     ),
-                                  const SizedBox(height: 10),
-                                  for (final offer in offers)
-                                    _offerTile(
-                                      offer,
-                                      isCheapest: _cheapest == offer,
-                                      isClosest: _closest == offer,
-                                    ),
+                                  if (offers.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    for (final offer in offers)
+                                      _offerTile(
+                                        offer,
+                                        isCheapest: _cheapest == offer,
+                                        isClosest: _closest == offer,
+                                      ),
+                                  ],
                                 ],
                               ),
               ),
@@ -595,6 +650,34 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
       {required bool isCheapest, required bool isClosest}) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    if (offer.isReferencePrice) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 9),
+        child: GlassSurface(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${Strings.t('fromPrice')} ${_formatPrice(offer.price)}',
+                  style: text.titleMedium?.copyWith(
+                      color: scheme.primary, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              Text(offer.productName,
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+              Text(
+                  '${Strings.t('updated')}: ${_formatUpdated(offer.lastSeenAt)}',
+                  style: text.labelSmall
+                      ?.copyWith(color: scheme.onSurfaceVariant)),
+              TextButton.icon(
+                onPressed: () => _openOsonProduct(offer),
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: Text(Strings.t('viewOnOsonApteka')),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
       child: GlassSurface(
@@ -680,6 +763,25 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
     );
   }
 
+  Future<void> _openOsonProduct(_PharmacyOffer offer) async {
+    final uri = Uri.tryParse(offer.productUrl);
+    if (uri == null) return;
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+          mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(Strings.t('mapOpenFailed'))),
+        );
+      }
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(Strings.t('mapOpenFailed'))),
+        );
+      }
+    }
+  }
+
   Widget _offerBadge(String label, Color color) => DecoratedBox(
         decoration: BoxDecoration(
           color: color.withAlpha(24),
@@ -708,7 +810,10 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
 class _PharmacyOffer {
   const _PharmacyOffer({
     required this.sourceProductId,
+    required this.productName,
+    required this.productUrl,
     required this.pharmacyName,
+    required this.priceType,
     required this.price,
     required this.lastSeenAt,
     this.address,
@@ -720,7 +825,10 @@ class _PharmacyOffer {
   });
 
   final String sourceProductId;
+  final String productName;
+  final String productUrl;
   final String pharmacyName;
+  final String priceType;
   final double price;
   final String lastSeenAt;
   final String? address;
@@ -730,9 +838,14 @@ class _PharmacyOffer {
   final double? longitude;
   final double? distanceKm;
 
+  bool get isReferencePrice => priceType == 'PUBLIC_STARTING_PRICE';
+
   factory _PharmacyOffer.fromJson(Map<String, dynamic> json) => _PharmacyOffer(
         sourceProductId: json['sourceProductId'] as String? ?? '',
+        productName: json['name'] as String? ?? '',
+        productUrl: json['productUrl'] as String? ?? '',
         pharmacyName: json['pharmacyName'] as String? ?? '',
+        priceType: json['priceType'] as String? ?? 'PHARMACY_OFFER',
         price: (json['price'] as num).toDouble(),
         lastSeenAt: json['lastSeenAt'] as String? ?? '',
         address: json['pharmacyAddress'] as String?,
@@ -747,7 +860,10 @@ class _PharmacyOffer {
       double latitude, double longitude, double? distanceKm) {
     return _PharmacyOffer(
       sourceProductId: sourceProductId,
+      productName: productName,
+      productUrl: productUrl,
       pharmacyName: pharmacyName,
+      priceType: priceType,
       price: price,
       lastSeenAt: lastSeenAt,
       address: address,

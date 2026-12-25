@@ -31,7 +31,8 @@ export interface PharmacyCatalogOffer {
   productUrl: string;
   price: number;
   currency: string;
-  pharmacyName: string;
+  priceType: "PHARMACY_OFFER" | "PUBLIC_STARTING_PRICE";
+  pharmacyName: string | null;
   pharmacyAddress?: string | null;
   pharmacyCity?: string | null;
   openingHours?: string | null;

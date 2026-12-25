@@ -157,6 +157,13 @@ class Strings {
           'Prices and stock can change. Confirm availability before travelling.',
       'pharmacyOffersLoading': 'Checking current pharmacy offers…',
       'noPharmacyOffers': 'No current offers found',
+      'pharmacyCatalogCoverageNote':
+          'If live search is unavailable, only Oson Apteka’s public popular list is synced. Full pharmacy search requires authorized access.',
+      'publicStartingPrices': 'Public starting prices',
+      'publicStartingPriceNote':
+          'Oson Apteka lists these as starting prices, not prices at a specific pharmacy.',
+      'fromPrice': 'From',
+      'viewOnOsonApteka': 'View on Oson Apteka',
       'pharmacyLocationUnavailable':
           'Location is unavailable. Offers are sorted by price.',
       'pharmacyMapPartial':
@@ -505,6 +512,13 @@ class Strings {
           'Цена и наличие могут измениться. Перед поездкой уточните наличие.',
       'pharmacyOffersLoading': 'Проверяем предложения аптек…',
       'noPharmacyOffers': 'Актуальных предложений нет',
+      'pharmacyCatalogCoverageNote':
+          'Если live-поиск недоступен, синхронизируются только популярные товары из публичного списка Oson Apteka. Полный поиск по аптекам требует авторизованного доступа.',
+      'publicStartingPrices': 'Публичные цены «от»',
+      'publicStartingPriceNote':
+          'Это минимальные цены Oson Apteka, не привязанные к конкретной аптеке.',
+      'fromPrice': 'От',
+      'viewOnOsonApteka': 'Открыть Oson Apteka',
       'pharmacyLocationUnavailable':
           'Местоположение недоступно. Предложения отсортированы по цене.',
       'pharmacyMapPartial':
@@ -855,6 +869,13 @@ class Strings {
           'Narx va mavjudlik o‘zgarishi mumkin. Yo‘lga chiqishdan oldin aniqlashtiring.',
       'pharmacyOffersLoading': 'Dorixona takliflari tekshirilmoqda…',
       'noPharmacyOffers': 'Hozircha taklif topilmadi',
+      'pharmacyCatalogCoverageNote':
+          'Jonli qidiruv ishlamasa, faqat Oson Apteka’ning ommaviy mashhur dorilar ro‘yxati sinxronlanadi. Dorixonalar bo‘yicha to‘liq qidiruv uchun ruxsat kerak.',
+      'publicStartingPrices': 'Ommaga ochiq boshlang‘ich narxlar',
+      'publicStartingPriceNote':
+          'Bu Oson Apteka ko‘rsatgan boshlang‘ich narxlar, aniq dorixonaga bog‘lanmagan.',
+      'fromPrice': 'Dan',
+      'viewOnOsonApteka': 'Oson Apteka’da ko‘rish',
       'pharmacyLocationUnavailable':
           'Joylashuv aniqlanmadi. Takliflar narx bo‘yicha saralandi.',
       'pharmacyMapPartial':

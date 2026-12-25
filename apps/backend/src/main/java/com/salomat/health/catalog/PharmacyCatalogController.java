@@ -17,9 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/pharmacy-catalog")
 public class PharmacyCatalogController {
     private final JdbcTemplate jdbc;
+    private final OsonAptekaCatalogService osonCatalog;
 
-    public PharmacyCatalogController(JdbcTemplate jdbc) {
+    public PharmacyCatalogController(JdbcTemplate jdbc, OsonAptekaCatalogService osonCatalog) {
         this.jdbc = jdbc;
+        this.osonCatalog = osonCatalog;
     }
 
     @GetMapping
@@ -38,6 +40,18 @@ public class PharmacyCatalogController {
         }
         String normalizedQuery = query == null || query.isBlank() ? null : query.trim();
         int safeLimit = Math.min(Math.max(limit, 1), 200);
+        if (normalizedQuery != null && osonCatalog.hasAuthorizedAccess()) {
+            osonCatalog.syncSearch(normalizedQuery, safeLimit, latitude, longitude);
+        }
+        return searchCached(normalizedQuery, placeId, latitude, longitude, safeLimit);
+    }
+
+    private List<CatalogOffer> searchCached(
+            String normalizedQuery,
+            Long placeId,
+            Double latitude,
+            Double longitude,
+            int safeLimit) {
         return jdbc.query("""
                 SELECT product.source AS source,
                        product.source_product_id AS source_product_id,
@@ -47,6 +61,7 @@ public class PharmacyCatalogController {
                        product.source_url AS product_url,
                        offer.price AS price,
                        offer.currency AS currency,
+                       'PHARMACY_OFFER' AS price_type,
                        pharmacy.name AS pharmacy_name,
                        pharmacy.address AS pharmacy_address,
                        pharmacy.city AS pharmacy_city,
@@ -60,19 +75,51 @@ public class PharmacyCatalogController {
                                     CAST(? AS DOUBLE PRECISION)), 4326) AS geography)) / 1000.0
                        END AS distance_km,
                        offer.is_available AS is_available,
-                       offer.last_seen_at AS last_seen_at
+                       offer.source_synced_at AS last_seen_at
                 FROM pharmacy_catalog_offers offer
                 JOIN pharmacy_catalog_products product ON product.id = offer.product_id
                 JOIN pharmacy_catalog_pharmacies pharmacy ON pharmacy.id = offer.pharmacy_id
                 LEFT JOIN places place ON place.id = pharmacy.place_id
-                WHERE offer.last_seen_at >= now() - interval '24 hours'
+                WHERE offer.source_synced_at >= now() - interval '168 hours'
                   AND offer.is_available = TRUE
                   AND (CAST(? AS BIGINT) IS NULL OR pharmacy.place_id = CAST(? AS BIGINT))
                   AND (CAST(? AS TEXT) IS NULL OR product.name ILIKE '%' || CAST(? AS TEXT) || '%')
-                ORDER BY offer.last_seen_at DESC, product.name, pharmacy.name
+                UNION ALL
+                SELECT product.source AS source,
+                       product.source_product_id AS source_product_id,
+                       product.name AS product_name,
+                       product.manufacturer AS manufacturer,
+                       product.image_url AS image_url,
+                       product.source_url AS product_url,
+                       product.reference_price AS price,
+                       'UZS' AS currency,
+                       'PUBLIC_STARTING_PRICE' AS price_type,
+                       NULL::TEXT AS pharmacy_name,
+                       NULL::TEXT AS pharmacy_address,
+                       NULL::TEXT AS pharmacy_city,
+                       NULL::TEXT AS opening_hours,
+                       NULL::BIGINT AS place_id,
+                       NULL::DOUBLE PRECISION AS latitude,
+                       NULL::DOUBLE PRECISION AS longitude,
+                       NULL::DOUBLE PRECISION AS distance_km,
+                       FALSE AS is_available,
+                       product.last_seen_at AS last_seen_at
+                FROM pharmacy_catalog_products product
+                WHERE product.reference_price IS NOT NULL
+                  AND product.last_seen_at >= now() - interval '24 hours'
+                  AND CAST(? AS BIGINT) IS NULL
+                  AND (CAST(? AS TEXT) IS NULL OR product.name ILIKE '%' || CAST(? AS TEXT) || '%')
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM pharmacy_catalog_offers offer
+                      WHERE offer.product_id = product.id
+                        AND offer.is_available = TRUE
+                        AND offer.source_synced_at >= now() - interval '168 hours'
+                  )
+                ORDER BY last_seen_at DESC, product_name, pharmacy_name NULLS LAST
                 LIMIT ?
                 """, this::mapOffer, latitude, longitude, latitude, placeId, placeId,
-                normalizedQuery, normalizedQuery, safeLimit);
+                normalizedQuery, normalizedQuery, placeId, normalizedQuery, normalizedQuery, safeLimit);
     }
 
     @GetMapping("/sync-status")
@@ -102,6 +149,7 @@ public class PharmacyCatalogController {
                 rs.getString("product_url"),
                 rs.getBigDecimal("price"),
                 rs.getString("currency"),
+                rs.getString("price_type"),
                 rs.getString("pharmacy_name"),
                 rs.getString("pharmacy_address"),
                 rs.getString("pharmacy_city"),
@@ -126,6 +174,7 @@ public class PharmacyCatalogController {
 
     public record CatalogOffer(String source, String sourceProductId, String name, String manufacturer,
                                String imageUrl, String productUrl, BigDecimal price, String currency,
+                               String priceType,
                                String pharmacyName, String pharmacyAddress, String pharmacyCity,
                                String openingHours, Long placeId, Double latitude, Double longitude,
                                Double distanceKm, boolean available,

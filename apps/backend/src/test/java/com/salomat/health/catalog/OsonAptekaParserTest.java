@@ -26,6 +26,31 @@ class OsonAptekaParserTest {
     }
 
     @Test
+    void extractsPublicStartingPricesFromProductCards() {
+        String html = """
+                <article class="catalog-product">
+                  <div class="catalog-product__image">
+                    <img src="https://ref2.osonapteka.uz/api/ProductImage/Show/sample.png">
+                  </div>
+                  <div class="catalog-product__title-wrap">
+                    <h2>Фенистил капли 20мл</h2>
+                  </div>
+                  <div class="catalog-product__price">от 69 899 сум</div>
+                  <a href="/details/product-a">Details</a>
+                  <a href="/pos-product/product-a?region=uzbekistan">Offers</a>
+                </article>
+                """;
+
+        var product = parser.parsePopularProducts(html).get(0);
+
+        assertEquals("product-a", product.sourceId());
+        assertEquals("Фенистил капли 20мл", product.name());
+        assertEquals("https://ref2.osonapteka.uz/api/ProductImage/Show/sample.png",
+                product.imageUrl());
+        assertEquals(new BigDecimal("69899"), product.referencePrice());
+    }
+
+    @Test
     void readsOfferPriceAndPharmacyDetailsFromServerRenderedPage() {
         String html = """
                 <html><head><title>Medicine name цены в аптеках всего Узбекистана | Osonapteka.uz</title></head>
@@ -42,6 +67,7 @@ class OsonAptekaParserTest {
         var product = parser.parseProductPage("medicine-slug", "https://osonapteka.uz/pos-product/medicine-slug", html);
 
         assertEquals("Medicine name", product.name());
+        assertNull(product.referencePrice());
         assertEquals(1, product.offers().size());
         assertEquals("sample-12", product.offers().get(0).pharmacySourceId());
         assertEquals(new BigDecimal("70089.29"), product.offers().get(0).price());

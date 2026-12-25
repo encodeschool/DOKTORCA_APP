@@ -255,6 +255,103 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
         final colors = Theme.of(context).colorScheme;
         final text = Theme.of(context).textTheme;
         final reduceMotion = MediaQuery.disableAnimationsOf(context);
+        final silhouette = SizedBox(
+          width: 106,
+          height: 194,
+          child: AnimatedSwitcher(
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 350),
+            transitionBuilder: (child, animation) =>
+                FadeTransition(opacity: animation, child: child),
+            child: SvgPicture.asset(
+              'assets/body_$bodyShape.svg',
+              key: ValueKey(bodyShape),
+              fit: BoxFit.contain,
+              width: 106,
+              height: 194,
+              semanticsLabel: Strings.t('bodyShape'),
+            ),
+          ),
+        );
+        final bodyDetails = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(Strings.t('bodyShape'), style: text.titleMedium),
+            const SizedBox(height: 8),
+            _WellnessValue(
+              label: Strings.t('height'),
+              value: height == null ? '—' : '${height.toStringAsFixed(0)} cm',
+            ),
+            _WellnessValue(
+              label: Strings.t('weight'),
+              value: weight == null ? '—' : '${weight.toStringAsFixed(1)} kg',
+            ),
+            _WellnessValue(
+              label: Strings.t('bmiLabel'),
+              value: bmi == null ? '—' : bmi.toStringAsFixed(1),
+            ),
+            _WellnessValue(
+              label: Strings.t('stepsToday'),
+              value: steps == null ? '—' : steps.toString(),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              Strings.t('bmiDisclaimer'),
+              style: text.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _addBodyMeasurement,
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(Strings.t('recordMeasurement')),
+            ),
+          ],
+        );
+        final waterVisual = TweenAnimationBuilder<double>(
+          tween: Tween<double>(
+            begin: 0,
+            end: math.min(1.0, water / 2000).toDouble(),
+          ),
+          duration:
+              reduceMotion ? Duration.zero : const Duration(milliseconds: 650),
+          curve: Curves.easeOutCubic,
+          builder: (context, amount, _) => SvgPicture.string(
+            _waterSvg(amount),
+            width: 66,
+            height: 100,
+            semanticsLabel: Strings.t('hydration'),
+          ),
+        );
+        final waterDetails = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(Strings.t('hydration'), style: text.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              Strings.t('waterToday'),
+              style: text.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${water.round()} ml',
+              style: text.headlineSmall?.copyWith(
+                color: const Color(0xFF1B5979),
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _addWater,
+              icon: const Icon(Icons.water_drop_outlined),
+              label: Text(Strings.t('logWater')),
+            ),
+          ],
+        );
 
         return Column(
           children: [
@@ -272,73 +369,38 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 106,
-                        height: 194,
-                        child: AnimatedSwitcher(
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : const Duration(milliseconds: 350),
-                          transitionBuilder: (child, animation) =>
-                              FadeTransition(opacity: animation, child: child),
-                          child: SvgPicture.asset(
-                            'assets/body_$bodyShape.svg',
-                            key: ValueKey(bodyShape),
-                            fit: BoxFit.contain,
-                            width: 106,
-                            height: 194,
-                            semanticsLabel: Strings.t('bodyShape'),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth < 380) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(Strings.t('bodyShape'),
-                                style: text.titleMedium),
-                            const SizedBox(height: 8),
-                            _WellnessValue(
-                              label: Strings.t('height'),
-                              value: height == null
-                                  ? '—'
-                                  : '${height.toStringAsFixed(0)} cm',
-                            ),
-                            _WellnessValue(
-                              label: Strings.t('weight'),
-                              value: weight == null
-                                  ? '—'
-                                  : '${weight.toStringAsFixed(1)} kg',
-                            ),
-                            _WellnessValue(
-                              label: Strings.t('bmiLabel'),
-                              value: bmi == null ? '—' : bmi.toStringAsFixed(1),
-                            ),
-                            _WellnessValue(
-                              label: Strings.t('stepsToday'),
-                              value: steps == null ? '—' : steps.toString(),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              Strings.t('bmiDisclaimer'),
-                              style: text.bodySmall?.copyWith(
-                                color: colors.onSurfaceVariant,
+                            Center(
+                              child: SizedBox(
+                                width: 120,
+                                height: 240,
+                                child: SvgPicture.asset(
+                                  'assets/body_$bodyShape.svg',
+                                  key: ValueKey(bodyShape),
+                                  fit: BoxFit.contain,
+                                  semanticsLabel: Strings.t('bodyShape'),
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            OutlinedButton.icon(
-                              onPressed: _addBodyMeasurement,
-                              icon: const Icon(Icons.add, size: 18),
-                              label: Text(Strings.t('recordMeasurement')),
-                            ),
+                            const SizedBox(height: 12),
+                            bodyDetails,
                           ],
-                        ),
-                      ),
-                    ],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          silhouette,
+                          const SizedBox(width: 12),
+                          Expanded(child: bodyDetails),
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 14),
                   Container(
@@ -347,56 +409,26 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
                       color: const Color(0xFFEAF8FD),
                       borderRadius: BorderRadius.circular(18),
                     ),
-                    child: Row(
-                      children: [
-                        TweenAnimationBuilder<double>(
-                          tween: Tween<double>(
-                            begin: 0,
-                            end: math.min(1.0, water / 2000).toDouble(),
-                          ),
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : const Duration(milliseconds: 650),
-                          curve: Curves.easeOutCubic,
-                          builder: (context, amount, _) => SvgPicture.string(
-                            _waterSvg(amount),
-                            width: 66,
-                            height: 100,
-                            semanticsLabel: Strings.t('hydration'),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        if (constraints.maxWidth < 280) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Text(Strings.t('hydration'),
-                                  style: text.titleMedium),
-                              const SizedBox(height: 4),
-                              Text(
-                                Strings.t('waterToday'),
-                                style: text.bodySmall?.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${water.round()} ml',
-                                style: text.headlineSmall?.copyWith(
-                                  color: const Color(0xFF1B5979),
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              FilledButton.icon(
-                                onPressed: _addWater,
-                                icon: const Icon(Icons.water_drop_outlined),
-                                label: Text(Strings.t('logWater')),
-                              ),
+                              Center(child: waterVisual),
+                              const SizedBox(height: 10),
+                              waterDetails,
                             ],
-                          ),
-                        ),
-                      ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            waterVisual,
+                            const SizedBox(width: 14),
+                            Expanded(child: waterDetails),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ],

@@ -1,6 +1,6 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "../i18n";
-import { api, GrowthResponse, HealthPoint, WellnessMeasurementType } from "../services/api";
+import { api, GrowthResponse, HealthPoint } from "../services/api";
 
 interface WellnessData {
   growth: GrowthResponse;
@@ -65,9 +65,6 @@ export default function WellnessProgress({ memberId }: { memberId: string | null
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [bodyType, setBodyType] = useState<"HEIGHT" | "WEIGHT">("WEIGHT");
-  const [bodyValue, setBodyValue] = useState("");
-  const [stepValue, setStepValue] = useState("");
   const [waterValue, setWaterValue] = useState("250");
 
   const load = useCallback(async () => {
@@ -104,15 +101,14 @@ export default function WellnessProgress({ memberId }: { memberId: string | null
 
   useEffect(() => { void load(); }, [load]);
 
-  async function saveMeasurement(type: WellnessMeasurementType, value: string) {
-    const number = Number(value);
-    if (!memberId || !Number.isFinite(number) || number <= 0 || saving) return;
+  async function saveWater() {
+    const amount = Number(waterValue);
+    if (!memberId || !Number.isFinite(amount) || amount <= 0 || saving) return;
     setSaving(true);
     setError(null);
     try {
-      await api.addMeasurement(memberId, type, number);
-      if (type === "HEIGHT" || type === "WEIGHT") setBodyValue("");
-      if (type === "STEP_COUNT") setStepValue("");
+      await api.addMeasurement(memberId, "WATER_ML", amount);
+      setWaterValue("250");
       await load();
     } catch (reason) {
       setError((reason as { message?: string }).message ?? t("wellnessSaveFailed"));
@@ -151,41 +147,6 @@ export default function WellnessProgress({ memberId }: { memberId: string | null
               <span><strong>{weight === null ? "—" : `${weight} kg`}</strong>{t("weight")}</span>
               <span><strong>{data?.stepsToday == null ? "—" : data.stepsToday.toLocaleString()}</strong>{t("stepsToday")}</span>
             </div>
-            <form className="wellness-entry" onSubmit={(event) => {
-              event.preventDefault();
-              void saveMeasurement(bodyType, bodyValue);
-            }}>
-              <label>
-                <span>{t("recordMeasurement")}</span>
-                <select value={bodyType} onChange={(event) => setBodyType(event.target.value as "HEIGHT" | "WEIGHT")}>
-                  <option value="WEIGHT">{t("weight")}</option>
-                  <option value="HEIGHT">{t("height")}</option>
-                </select>
-              </label>
-              <label>
-                <span>{bodyType === "WEIGHT" ? t("weightKg") : t("heightCm")}</span>
-                <input
-                  type="number"
-                  min={bodyType === "HEIGHT" ? "100" : "0.1"}
-                  max={bodyType === "HEIGHT" ? "250" : undefined}
-                  step="0.1"
-                  required
-                  value={bodyValue}
-                  onChange={(event) => setBodyValue(event.target.value)}
-                />
-              </label>
-              <button type="submit" disabled={saving || loading}>{t("save")}</button>
-            </form>
-            <form className="wellness-entry wellness-steps-entry" onSubmit={(event) => {
-              event.preventDefault();
-              void saveMeasurement("STEP_COUNT", stepValue);
-            }}>
-              <label>
-                <span>{t("logSteps")}</span>
-                <input type="number" min="1" step="1" required value={stepValue} onChange={(event) => setStepValue(event.target.value)} />
-              </label>
-              <button type="submit" disabled={saving || loading}>{t("save")}</button>
-            </form>
           </div>
         </article>
         <article className="wellness-water">
@@ -196,7 +157,7 @@ export default function WellnessProgress({ memberId }: { memberId: string | null
             <span>{t("waterToday")}</span>
             <form className="wellness-water-entry" onSubmit={(event) => {
               event.preventDefault();
-              void saveMeasurement("WATER_ML", waterValue);
+              void saveWater();
             }}>
               <label>
                 <span>{t("waterAmountMl")}</span>

@@ -204,45 +204,59 @@ class _WearableBandPanelState extends State<WearableBandPanel> {
           ],
           if (_connected && packet != null) ...[
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                _BandMetric(
-                  icon: Icons.directions_walk_rounded,
-                  label: Strings.t('bandSteps'),
-                  value: '${packet.stepsToday}',
-                ),
-                _BandMetric(
-                  icon: Icons.favorite_rounded,
-                  label: Strings.t('bandHeartRate'),
-                  value: '${packet.heartRateBpm} bpm',
-                  note: packet.syntheticHeartRate
-                      ? Strings.t('bandDemoOnly')
-                      : null,
-                ),
-                _BandMetric(
-                  icon: Icons.water_drop_outlined,
-                  label: Strings.t('bandSpO2'),
-                  value: '${packet.spo2Percent}%',
-                ),
-                _BandMetric(
-                  icon: Icons.thermostat_outlined,
-                  label: Strings.t('bandTemperature'),
-                  value: '${packet.temperatureC.toStringAsFixed(1)} °C',
-                ),
-                _BandMetric(
-                  icon: Icons.monitor_heart_outlined,
-                  label: Strings.t('bandECG'),
-                  value: '${packet.ecgMillivolts} mV',
-                  note: Strings.t('bandDemoOnly'),
-                ),
-                _BandMetric(
-                  icon: Icons.battery_std_rounded,
-                  label: Strings.t('bandBattery'),
-                  value: '${_battery ?? packet.batteryPercent}%',
-                ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final metrics = [
+                  _BandMetric(
+                    icon: Icons.directions_walk_rounded,
+                    label: Strings.t('bandSteps'),
+                    value: '${packet.stepsToday}',
+                  ),
+                  _BandMetric(
+                    icon: Icons.favorite_rounded,
+                    label: Strings.t('bandHeartRate'),
+                    value: '${packet.heartRateBpm} bpm',
+                    note: packet.syntheticHeartRate
+                        ? Strings.t('bandDemoOnly')
+                        : null,
+                  ),
+                  _BandMetric(
+                    icon: Icons.water_drop_outlined,
+                    label: Strings.t('bandSpO2'),
+                    value: '${packet.spo2Percent}%',
+                  ),
+                  _BandMetric(
+                    icon: Icons.thermostat_outlined,
+                    label: Strings.t('bandTemperature'),
+                    value: '${packet.temperatureC.toStringAsFixed(1)} °C',
+                  ),
+                  _BandMetric(
+                    icon: Icons.monitor_heart_outlined,
+                    label: Strings.t('bandECG'),
+                    value: '${packet.ecgMillivolts} mV',
+                    note: Strings.t('bandDemoOnly'),
+                  ),
+                  _BandMetric(
+                    icon: Icons.battery_std_rounded,
+                    label: Strings.t('bandBattery'),
+                    value: '${_battery ?? packet.batteryPercent}%',
+                  ),
+                ];
+                final columns = constraints.maxWidth >= 500 ? 3 : 2;
+
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: metrics.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    mainAxisExtent: 116,
+                  ),
+                  itemBuilder: (context, index) => metrics[index],
+                );
+              },
             ),
             const SizedBox(height: 14),
             Container(
@@ -336,36 +350,33 @@ class _BandMetric extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return SizedBox(
-      width: 152,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest.withAlpha(90),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 19, color: scheme.primary),
-            const SizedBox(height: 7),
-            Text(
-              label,
-              style: text.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withAlpha(90),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 19, color: scheme.primary),
+          const SizedBox(height: 7),
+          Text(
+            label,
+            style: text.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
+          ),
+          Text(
+            value,
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          if (note != null)
             Text(
-              value,
-              style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+              note!,
+              style: text.labelSmall?.copyWith(color: scheme.secondary),
             ),
-            if (note != null)
-              Text(
-                note!,
-                style: text.labelSmall?.copyWith(color: scheme.secondary),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }

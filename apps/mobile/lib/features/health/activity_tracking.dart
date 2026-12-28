@@ -236,6 +236,18 @@ class ActivityTrackingService {
       'stepsUnitLabel',
       Strings.t('stepsUnit'),
     );
+    await HomeWidget.saveWidgetData<String>(
+      'dailyWidgetTitle',
+      Strings.t('androidWidgetDaily'),
+    );
+    await HomeWidget.saveWidgetData<String>(
+      'waterWidgetLabel',
+      Strings.t('androidWidgetWater'),
+    );
+    await HomeWidget.saveWidgetData<String>(
+      'waterWidgetUnit',
+      Strings.t('waterMlUnit'),
+    );
     await HomeWidget.updateWidget(
       name: activityAndroidWidget,
       iOSName: activityIosWidget,

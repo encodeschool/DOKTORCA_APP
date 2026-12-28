@@ -7,19 +7,33 @@ import '../../core/api_client.dart';
 import '../../localization/strings.dart';
 import '../../widgets/glass_surface.dart';
 import 'activity_tracking.dart';
+import 'health_widget_sync.dart';
 
 class WellnessHomePanel extends StatefulWidget {
-  const WellnessHomePanel({super.key, required this.memberId});
+  const WellnessHomePanel({
+    super.key,
+    required this.memberId,
+    this.initialGrowth,
+    this.showStepProgress = true,
+    this.onMeasurementsChanged,
+    this.syncAndroidWidgetData = false,
+  });
 
   final String memberId;
+  final Map<String, dynamic>? initialGrowth;
+  final bool showStepProgress;
+  final VoidCallback? onMeasurementsChanged;
+  final bool syncAndroidWidgetData;
 
   @override
   State<WellnessHomePanel> createState() => _WellnessHomePanelState();
 }
 
 class _WellnessHomePanelState extends State<WellnessHomePanel> {
+  static const _waterGoalMl = 2000;
+
   final _api = ApiClient.instance;
-  late Future<Map<String, dynamic>> _future = _load();
+  late Future<Map<String, dynamic>> _future = _load(useInitialGrowth: true);
 
   String _bodyShapeForBmi(double? bmi) {
     if (bmi == null) return 'average';
@@ -30,19 +44,23 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
     return 'broad';
   }
 
-  Future<Map<String, dynamic>> _load() async {
+  Future<Map<String, dynamic>> _load({bool useInitialGrowth = false}) async {
     final today = DateTime.now();
     final todayStart =
         DateTime(today.year, today.month, today.day).toUtc().toIso8601String();
-    final growth = await _api.get('/family/${widget.memberId}/growth');
+    final growth = useInitialGrowth && widget.initialGrowth != null
+        ? widget.initialGrowth!
+        : await _api.get('/family/${widget.memberId}/growth');
     final water = await _api.get(
       '/family/${widget.memberId}/measurements',
       query: {'type': 'WATER_ML', 'since': todayStart},
     ) as List;
-    final steps = await _api.get(
-      '/family/${widget.memberId}/measurements',
-      query: {'type': 'STEP_COUNT', 'since': todayStart},
-    ) as List;
+    final steps = widget.showStepProgress
+        ? await _api.get(
+            '/family/${widget.memberId}/measurements',
+            query: {'type': 'STEP_COUNT', 'since': todayStart},
+          ) as List
+        : const <dynamic>[];
     final todayWater = water.where((point) {
       final date = DateTime.parse(point['at'] as String).toLocal();
       return date.year == today.year &&
@@ -52,6 +70,9 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
       0,
       (total, point) => total + (point['value'] as num).toDouble(),
     );
+    if (widget.syncAndroidWidgetData) {
+      await HealthWidgetSync.updateWater(todayWater.round());
+    }
     final series = growth['series'] as Map<String, dynamic>;
     final heights = series['HEIGHT'] as List? ?? const [];
     final weights = series['WEIGHT'] as List? ?? const [];
@@ -66,12 +87,25 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
     };
   }
 
+  @override
+  void didUpdateWidget(covariant WellnessHomePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.memberId != widget.memberId ||
+        oldWidget.initialGrowth != widget.initialGrowth) {
+      _future = _load(useInitialGrowth: true);
+    }
+  }
+
   void _reload() {
     if (!mounted) return;
     setState(() => _future = _load());
   }
 
-  Future<void> _addWater() async {
+  Future<void> _addWater({int? quickAmount}) async {
+    if (quickAmount != null) {
+      await _saveWater(quickAmount.toDouble());
+      return;
+    }
     final amount = TextEditingController(text: '250');
     final formKey = GlobalKey<FormState>();
     try {
@@ -115,11 +149,7 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
         ),
       );
       if (shouldSave != true || !mounted) return;
-      await _api.post('/family/${widget.memberId}/measurements', body: {
-        'type': 'WATER_ML',
-        'value': double.parse(amount.text),
-      });
-      _reload();
+      await _saveWater(double.parse(amount.text));
     } on ApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -127,6 +157,22 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
       }
     } finally {
       amount.dispose();
+    }
+  }
+
+  Future<void> _saveWater(double amount) async {
+    try {
+      await _api.post('/family/${widget.memberId}/measurements', body: {
+        'type': 'WATER_ML',
+        'value': amount,
+      });
+      _reload();
+      widget.onMeasurementsChanged?.call();
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
     }
   }
 
@@ -203,6 +249,7 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
         'value': double.parse(value.text),
       });
       _reload();
+      widget.onMeasurementsChanged?.call();
     } on ApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -256,22 +303,32 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
         final text = Theme.of(context).textTheme;
         final reduceMotion = MediaQuery.disableAnimationsOf(context);
         final silhouette = SizedBox(
-          width: 106,
-          height: 194,
-          child: AnimatedSwitcher(
-            duration: reduceMotion
-                ? Duration.zero
-                : const Duration(milliseconds: 350),
-            transitionBuilder: (child, animation) =>
-                FadeTransition(opacity: animation, child: child),
-            child: SvgPicture.asset(
-              'assets/body_$bodyShape.svg',
-              key: ValueKey(bodyShape),
-              fit: BoxFit.contain,
-              width: 106,
-              height: 194,
-              semanticsLabel: Strings.t('bodyShape'),
-            ),
+          width: widget.showStepProgress ? 150 : 96,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.showStepProgress)
+                _StepsProgressArc(steps: steps, goal: 10000),
+              SizedBox(
+                width: widget.showStepProgress ? 106 : 96,
+                height: 170,
+                child: AnimatedSwitcher(
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 350),
+                  transitionBuilder: (child, animation) =>
+                      FadeTransition(opacity: animation, child: child),
+                  child: SvgPicture.asset(
+                    'assets/body_$bodyShape.svg',
+                    key: ValueKey(bodyShape),
+                    fit: BoxFit.contain,
+                    width: 106,
+                    height: 170,
+                    semanticsLabel: Strings.t('bodyShape'),
+                  ),
+                ),
+              ),
+            ],
           ),
         );
         final bodyDetails = Column(
@@ -291,10 +348,6 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
               label: Strings.t('bmiLabel'),
               value: bmi == null ? '—' : bmi.toStringAsFixed(1),
             ),
-            _WellnessValue(
-              label: Strings.t('stepsToday'),
-              value: steps == null ? '—' : steps.toString(),
-            ),
             const SizedBox(height: 8),
             Text(
               Strings.t('bmiDisclaimer'),
@@ -313,7 +366,7 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
         final waterVisual = TweenAnimationBuilder<double>(
           tween: Tween<double>(
             begin: 0,
-            end: math.min(1.0, water / 2000).toDouble(),
+            end: math.min(1.0, water / _waterGoalMl).toDouble(),
           ),
           duration:
               reduceMotion ? Duration.zero : const Duration(milliseconds: 650),
@@ -331,12 +384,34 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
             Text(Strings.t('hydration'), style: text.titleMedium),
             const SizedBox(height: 4),
             Text(
-              Strings.t('waterToday'),
+              Strings.t('waterProgress')
+                  .replaceAll('{consumed}', water.round().toString())
+                  .replaceAll('{goal}', _waterGoalMl.toString()),
               style: text.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(
+                begin: 0,
+                end: math.min(1.0, water / _waterGoalMl).toDouble(),
+              ),
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 550),
+              curve: Curves.easeOutCubic,
+              builder: (context, progress, _) => ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  backgroundColor: colors.primary.withAlpha(28),
+                  color: colors.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
             Text(
               '${water.round()} ml',
               style: text.headlineSmall?.copyWith(
@@ -345,10 +420,20 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
               ),
             ),
             const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: _addWater,
-              icon: const Icon(Icons.water_drop_outlined),
-              label: Text(Strings.t('logWater')),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: () => _addWater(quickAmount: 250),
+                  icon: const Icon(Icons.add_rounded),
+                  label: Text(Strings.t('addWater')),
+                ),
+                OutlinedButton(
+                  onPressed: _addWater,
+                  child: Text(Strings.t('customWaterAmount')),
+                ),
+              ],
             ),
           ],
         );
@@ -375,18 +460,7 @@ class _WellnessHomePanelState extends State<WellnessHomePanel> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Center(
-                              child: SizedBox(
-                                width: 120,
-                                height: 240,
-                                child: SvgPicture.asset(
-                                  'assets/body_$bodyShape.svg',
-                                  key: ValueKey(bodyShape),
-                                  fit: BoxFit.contain,
-                                  semanticsLabel: Strings.t('bodyShape'),
-                                ),
-                              ),
-                            ),
+                            Center(child: silhouette),
                             const SizedBox(height: 12),
                             bodyDetails,
                           ],
@@ -466,4 +540,134 @@ class _WellnessValue extends StatelessWidget {
       ),
     );
   }
+}
+
+class _StepsProgressArc extends StatelessWidget {
+  const _StepsProgressArc({required this.steps, required this.goal});
+
+  final int? steps;
+  final int goal;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final stepLabel = Strings.t('stepsToday');
+    final goalLabel = Strings.t('stepGoal');
+    final unit = Strings.t('stepsUnit');
+
+    return Semantics(
+      label: steps == null
+          ? '$stepLabel: —. $goalLabel: $goal $unit'
+          : '$stepLabel: $steps $unit. $goalLabel: $goal $unit',
+      child: ExcludeSemantics(
+        child: AspectRatio(
+          aspectRatio: 200 / 112,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: (steps ?? 0).toDouble()),
+            duration: reducedMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 900),
+            curve: Curves.easeOutCubic,
+            builder: (context, animatedSteps, _) {
+              final progress = (animatedSteps / goal).clamp(0, 1).toDouble();
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  CustomPaint(
+                    painter: _StepArcPainter(
+                      progress: progress,
+                      trackColor: colors.outlineVariant.withAlpha(170),
+                      progressColor: colors.primary,
+                    ),
+                  ),
+                  Align(
+                    alignment: const Alignment(0, 0.35),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          steps == null
+                              ? '—'
+                              : animatedSteps.round().toString(),
+                          style: text.titleMedium?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w800,
+                            height: 1,
+                          ),
+                        ),
+                        Text(
+                          stepLabel,
+                          style: text.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            fontSize: 9,
+                            height: 1.1,
+                          ),
+                        ),
+                        Text(
+                          '$goalLabel: $goal',
+                          style: text.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            fontSize: 8,
+                            height: 1.1,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StepArcPainter extends CustomPainter {
+  const _StepArcPainter({
+    required this.progress,
+    required this.trackColor,
+    required this.progressColor,
+  });
+
+  final double progress;
+  final Color trackColor;
+  final Color progressColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const strokeWidth = 6.0;
+    final radius = math.min(
+      size.width / 2 - strokeWidth,
+      size.height - strokeWidth,
+    );
+    if (radius <= 0) return;
+
+    final bounds = Rect.fromCircle(
+      center: Offset(size.width / 2, size.height - strokeWidth / 2),
+      radius: radius,
+    );
+    final track = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(bounds, math.pi, math.pi, false, track);
+
+    final active = Paint()
+      ..color = progressColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(bounds, math.pi, math.pi * progress, false, active);
+  }
+
+  @override
+  bool shouldRepaint(_StepArcPainter oldDelegate) =>
+      progress != oldDelegate.progress ||
+      trackColor != oldDelegate.trackColor ||
+      progressColor != oldDelegate.progressColor;
 }

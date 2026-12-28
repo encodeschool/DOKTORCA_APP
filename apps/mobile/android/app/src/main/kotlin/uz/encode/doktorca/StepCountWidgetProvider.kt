@@ -21,9 +21,15 @@ class StepCountWidgetProvider : HomeWidgetProvider() {
         val stepsLabel = widgetData.getString("stepsLabel", null) ?: "Steps today"
         val goalLabel = widgetData.getString("goalLabel", null) ?: "Daily target"
         val stepsUnit = widgetData.getString("stepsUnitLabel", null) ?: "steps"
+        val dailyTitle = widgetData.getString("dailyWidgetTitle", null) ?: "Daily wellness"
+        val waterLabel = widgetData.getString("waterWidgetLabel", null) ?: "Water today"
+        val waterUnit = widgetData.getString("waterWidgetUnit", null) ?: "ml"
+        val water = widgetData.getInt("waterTodayMl", 0).coerceAtLeast(0)
+        val waterGoal = widgetData.getInt("waterGoalMl", 2000).coerceAtLeast(1)
 
         appWidgetIds.forEach { widgetId ->
             val views = RemoteViews(context.packageName, R.layout.step_count_widget).apply {
+                setTextViewText(R.id.widget_daily_title, dailyTitle)
                 setTextViewText(R.id.widget_steps_label, stepsLabel)
                 setTextViewText(R.id.widget_steps_count, numberFormat.format(steps))
                 setTextViewText(
@@ -31,6 +37,17 @@ class StepCountWidgetProvider : HomeWidgetProvider() {
                     "$goalLabel: ${numberFormat.format(goal)} $stepsUnit",
                 )
                 setProgressBar(R.id.widget_progress, goal, steps.coerceAtMost(goal), false)
+                setTextViewText(R.id.widget_water_label, waterLabel)
+                setTextViewText(
+                    R.id.widget_water_value,
+                    "${numberFormat.format(water)} / ${numberFormat.format(waterGoal)} $waterUnit",
+                )
+                setProgressBar(
+                    R.id.widget_water_progress,
+                    waterGoal,
+                    water.coerceAtMost(waterGoal),
+                    false,
+                )
                 setOnClickPendingIntent(
                     R.id.widget_container,
                     HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),

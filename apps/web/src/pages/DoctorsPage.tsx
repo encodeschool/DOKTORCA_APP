@@ -1,6 +1,18 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { IconType } from "react-icons";
-import { FiActivity, FiBriefcase, FiHome, FiMapPin, FiNavigation, FiPlusSquare, FiSearch, FiSliders, FiUser } from "react-icons/fi";
+import {
+  FiActivity,
+  FiBriefcase,
+  FiExternalLink,
+  FiHome,
+  FiMail,
+  FiMapPin,
+  FiNavigation,
+  FiPlusSquare,
+  FiSearch,
+  FiSliders,
+  FiUser,
+} from "react-icons/fi";
 import DoctorCard from "../components/DoctorCard";
 import MapView, { MapMarker } from "../components/MapView";
 import MapPopupCard from "../components/MapPopupCard";
@@ -17,6 +29,52 @@ const COLORS: Record<string, string> = { DOCTORS: "#0c8176", CLINIC: "#42a99d", 
 const TYPE_ICONS: Record<string, IconType> = {
   DOCTORS: FiUser, CLINIC: FiHome, HOSPITAL: FiPlusSquare, LABORATORY: FiActivity, PHARMACY: FiBriefcase,
 };
+
+type PlaceContactAction = { href: string; type: "email" | "website" };
+
+function normalizePlaceContact(value?: string): PlaceContactAction | null {
+  const contact = value?.trim();
+  if (!contact) return null;
+
+  const isWebUrl = /^https?:\/\//i.test(contact);
+  const isEmail = /^mailto:/i.test(contact) || (contact.includes("@") && !isWebUrl);
+  if (isEmail) {
+    const email = contact
+      .replace(/^mailto:/i, "")
+      .match(/[^\s<>(),;]+@[^\s<>(),;]+/)?.[0]
+      ?.replace(/[.,;:]+$/, "");
+    return email ? { href: `mailto:${email}`, type: "email" } : null;
+  }
+
+  const candidate = /^[a-z][a-z\d+.-]*:\/\//i.test(contact)
+    ? contact
+    : `https://${contact}`;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return { href: url.href, type: "website" };
+  } catch {
+    return null;
+  }
+}
+
+function placeContactActions(place: NearbyPlace): PlaceContactAction[] {
+  const unique = new Map<string, PlaceContactAction>();
+  for (const rawContact of [place.website, place.email]) {
+    const action = normalizePlaceContact(rawContact);
+    if (action) unique.set(action.href, action);
+  }
+  return [...unique.values()];
+}
+
+function openPlaceContact(action: PlaceContactAction) {
+  if (action.type === "email") {
+    window.location.href = action.href;
+    return;
+  }
+  window.open(action.href, "_blank", "noopener,noreferrer");
+}
+
 const DEFAULT_SPECIALIZATIONS = ["Pediatrics", "Cardiology", "Dermatology", "Therapy"];
 const FALLBACK: [number, number] = [41.3111, 69.2797]; // central Tashkent
 
@@ -226,28 +284,52 @@ export default function DoctorsPage() {
                     />
                   </div>
                 ))}
-                {places.map((place) => (
-                  <article className="doctor-map-place card" key={place.id}>
-                    <h2>{place.name}</h2>
-                    <p className="muted">{place.address ?? ""}</p>
-                    {place.openingHours && <p className="muted">{place.openingHours}</p>}
-                    {place.phone && <p className="muted">{place.phone}</p>}
-                    {place.website && <a href={place.website} target="_blank" rel="noreferrer">{place.website}</a>}
-                    {place.email && <a href={`mailto:${place.email}`}>{place.email}</a>}
-                    <div className="doctor-map-place-actions">
-                      <strong>{place.distanceKm.toFixed(1)} km</strong>
-                      <button
-                        type="button"
-                        className="btn secondary"
-                        disabled={routingId !== null}
-                        onClick={() => { void showRoute(`p${place.id}`, [place.latitude, place.longitude]); }}
-                      >
-                        <FiNavigation aria-hidden="true" />
-                        {routingId === `p${place.id}` ? t("routeLoading") : t("route")}
-                      </button>
-                    </div>
-                  </article>
-                ))}
+                {places.map((place) => {
+                  const contacts = placeContactActions(place);
+                  return (
+                    <article className="doctor-map-place card" key={place.id}>
+                      <h2>{place.name}</h2>
+                      <p className="muted">{place.address ?? ""}</p>
+                      {place.openingHours && <p className="muted">{place.openingHours}</p>}
+                      {place.phone && <p className="muted">{place.phone}</p>}
+                      {contacts.length > 0 && (
+                        <div className="doctor-map-place-contact-actions">
+                          {contacts.map((contact) => {
+                            const label = t(
+                              contact.type === "email" ? "emailPlaceAction" : "openPlaceWebsite",
+                            );
+                            return (
+                              <button
+                                type="button"
+                                className="btn secondary doctor-map-contact-button"
+                                key={contact.href}
+                                aria-label={label}
+                                title={label}
+                                onClick={() => openPlaceContact(contact)}
+                              >
+                                {contact.type === "email"
+                                  ? <FiMail aria-hidden="true" />
+                                  : <FiExternalLink aria-hidden="true" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      <div className="doctor-map-place-actions">
+                        <strong>{place.distanceKm.toFixed(1)} km</strong>
+                        <button
+                          type="button"
+                          className="btn secondary"
+                          disabled={routingId !== null}
+                          onClick={() => { void showRoute(`p${place.id}`, [place.latitude, place.longitude]); }}
+                        >
+                          <FiNavigation aria-hidden="true" />
+                          {routingId === `p${place.id}` ? t("routeLoading") : t("route")}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
               </>
             )}
           </div>

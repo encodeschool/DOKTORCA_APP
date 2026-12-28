@@ -13,6 +13,10 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pushState, setPushState] = useState<"ready" | "busy" | "enabled" | "foreground">(
+    localStorage.getItem("pushToken") ? "enabled"
+      : localStorage.getItem("localNotificationsEnabled") ? "foreground" : "ready",
+  );
 
   async function load() {
     setLoading(true);
@@ -27,6 +31,36 @@ export default function NotificationsPage() {
   }
 
   useEffect(() => { void load(); }, []);
+
+  async function enableNotifications() {
+    setPushState("busy");
+    setError(null);
+    try {
+      if (!("Notification" in window)) {
+        setError(t("pushNotificationsUnavailable"));
+        setPushState("ready");
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setError(t("pushPermissionDenied"));
+        setPushState("ready");
+        return;
+      }
+      const { enableRemotePush, remotePushConfigured } = await import("../services/push");
+      const status = await api.pushStatus();
+      if (remotePushConfigured() && status.configured) {
+        await enableRemotePush();
+        setPushState("enabled");
+      } else {
+        localStorage.setItem("localNotificationsEnabled", "true");
+        setPushState("foreground");
+      }
+    } catch (requestError: unknown) {
+      setPushState("ready");
+      setError(messageOf(requestError, t("requestFailed")));
+    }
+  }
 
   async function markAsRead(notification: AppNotification) {
     setBusyId(notification.id);
@@ -56,6 +90,15 @@ export default function NotificationsPage() {
             {items.filter((notification) => !notification.read).length} {t("unread")}
           </span>
         )}
+        <div className="notification-push-controls">
+          <button className="notification-read-button" type="button" disabled={pushState === "busy" || pushState === "enabled" || pushState === "foreground"}
+            onClick={() => void enableNotifications()}>
+            {pushState === "busy" ? t("loading") : pushState === "enabled"
+              ? t("pushNotificationsEnabled") : pushState === "foreground"
+                ? t("foregroundNotificationsEnabled") : t("enablePushNotifications")}
+          </button>
+          {pushState === "foreground" && <span role="status">{t("pushNotificationsUnavailable")}</span>}
+        </div>
       </header>
       {error && (
         <div className="notification-error" role="alert">

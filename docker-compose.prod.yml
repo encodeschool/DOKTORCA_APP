@@ -40,6 +40,7 @@ services:
       SMTP_AUTH: "${SMTP_AUTH:-true}"
       SMTP_STARTTLS: "${SMTP_STARTTLS:-true}"
       SMS_GATEWAY_TOKEN: "${SMS_GATEWAY_TOKEN:-}"
+      FIREBASE_SERVICE_ACCOUNT_JSON: "${FIREBASE_SERVICE_ACCOUNT_JSON:-}"
     ports:
       - "127.0.0.1:18081:8080"
     volumes:
@@ -47,18 +48,24 @@ services:
 
   admin:
     build:
-      context: ./apps/admin
+      context: .
+      dockerfile: apps/admin/Dockerfile
       args:
         VITE_API_URL: https://api-doktorcha.encode.uz/api/v1
+        VITE_FIREBASE_CONFIG: "${VITE_FIREBASE_CONFIG:-}"
+        VITE_FIREBASE_VAPID_KEY: "${VITE_FIREBASE_VAPID_KEY:-}"
     restart: unless-stopped
     ports:
       - "127.0.0.1:13000:80"
 
   web:
     build:
-      context: ./apps/web
+      context: .
+      dockerfile: apps/web/Dockerfile
       args:
         VITE_API_URL: https://api-doktorcha.encode.uz/api/v1
+        VITE_FIREBASE_CONFIG: "${VITE_FIREBASE_CONFIG:-}"
+        VITE_FIREBASE_VAPID_KEY: "${VITE_FIREBASE_VAPID_KEY:-}"
     restart: unless-stopped
     ports:
       - "127.0.0.1:13001:80"

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" role="img" aria-labelledby="title description">
   <title id="title">Salomat Wokwi wrist-band prototype components</title>
-  <desc id="description">Original vector illustrations of the ESP32 development board, MAX30102 and MPU6050 breakout boards, buttons, pulse simulation potentiometer, and alarm output parts.</desc>
+  <desc id="description">Original vector illustrations of the ESP32 development board, MAX30102 and MPU6050 breakout boards, buttons, ECG and X-ray demo potentiometers, and alarm output parts.</desc>
   <defs>
     <style>
       .bg{fill:#f1f5f3}.card{fill:#fff;stroke:#d7e2de;stroke-width:2}.ink{fill:#152c32;font-family:Arial,sans-serif}.muted{fill:#52686a;font-family:Arial,sans-serif}.title{font-size:30px;font-weight:700}.name{font-size:20px;font-weight:700}.note{font-size:15px}.small{font-size:13px}.board{fill:#176d63}.metal{fill:#d7b668}.chip{fill:#183c43}.sensor{fill:#183c43}.line{stroke:#152c32;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -66,8 +66,8 @@
     <path d="M192 95l22-22" class="line"/>
     <circle cx="192" cy="95" r="6" fill="#152c32"/>
     <text class="ink name" x="24" y="210">Potentiometer</text>
-    <text class="muted note" x="24" y="234">Wokwi-only fallback pulse control</text>
-    <text class="muted small" x="24" y="254">Not used as a real pulse sensor.</text>
+    <text class="muted note" x="24" y="234">ECG and X-ray demo controls</text>
+    <text class="muted small" x="24" y="254">Pulse is read optically by MAX30102.</text>
   </g>
 
   <g transform="translate(856 407)">

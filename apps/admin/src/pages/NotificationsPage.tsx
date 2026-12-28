@@ -12,6 +12,10 @@ export default function NotificationsPage() {
   const { t } = useI18n();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [pushState, setPushState] = useState<"ready" | "busy" | "enabled" | "foreground">(
+    localStorage.getItem("pushToken") ? "enabled"
+      : localStorage.getItem("localNotificationsEnabled") ? "foreground" : "ready",
+  );
 
   async function load() {
     try {
@@ -23,6 +27,36 @@ export default function NotificationsPage() {
   }
 
   useEffect(() => { void load(); }, []);
+
+  async function enableNotifications() {
+    setPushState("busy");
+    setError(null);
+    try {
+      if (!("Notification" in window)) {
+        setError(t("pushNotificationsUnavailable"));
+        setPushState("ready");
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setError(t("pushPermissionDenied"));
+        setPushState("ready");
+        return;
+      }
+      const { enableRemotePush, remotePushConfigured } = await import("../services/push");
+      const status = await api.pushStatus();
+      if (remotePushConfigured() && status.configured) {
+        await enableRemotePush();
+        setPushState("enabled");
+      } else {
+        localStorage.setItem("localNotificationsEnabled", "true");
+        setPushState("foreground");
+      }
+    } catch (requestError: unknown) {
+      setPushState("ready");
+      setError(messageOf(requestError, t("requestFailed")));
+    }
+  }
 
   async function markAsRead(id: string) {
     try {
@@ -37,6 +71,15 @@ export default function NotificationsPage() {
   return (
     <>
       <h1>{t("notifications")}</h1>
+      <div className="notification-push-controls">
+        <button className="btn" type="button" disabled={pushState === "busy" || pushState === "enabled" || pushState === "foreground"}
+          onClick={() => void enableNotifications()}>
+          {pushState === "busy" ? t("loading") : pushState === "enabled"
+            ? t("pushNotificationsEnabled") : pushState === "foreground"
+              ? t("foregroundNotificationsEnabled") : t("enablePushNotifications")}
+        </button>
+        {pushState === "foreground" && <span role="status">{t("pushNotificationsUnavailable")}</span>}
+      </div>
       {error && <p className="directory-message error" role="alert">{error}</p>}
       {items.length === 0 && !error && <p>{t("noData")}</p>}
       <div className="notifications-list">

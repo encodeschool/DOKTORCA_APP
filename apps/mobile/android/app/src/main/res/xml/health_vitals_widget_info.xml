@@ -1,0 +1,9 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="280dp"
+    android:minHeight="164dp"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/health_vitals_widget"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:label="@string/health_vitals_widget_label"
+    android:description="@string/health_vitals_widget_description" />

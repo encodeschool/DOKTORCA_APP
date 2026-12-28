@@ -137,10 +137,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(16))),
                 ),
                 const SizedBox(height: 20),
-                if (selfMember != null) ...[
-                  WellnessHomePanel(memberId: selfMember['id'] as String),
-                  const SizedBox(height: 20),
-                ],
+                // if (selfMember != null) ...[
+                //   WellnessHomePanel(
+                //     memberId: selfMember['id'] as String,
+                //     syncAndroidWidgetData: true,
+                //   ),
+                //   const SizedBox(height: 20),
+                // ],
                 _HomeDashboard(
                   familyCount: (data['family'] as List).length,
                   appointments: data['appointments'] as List,

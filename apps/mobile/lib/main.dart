@@ -1,10 +1,18 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:home_widget/home_widget.dart';
+
 import 'core/session.dart';
+import 'core/mobile_push_notifications.dart';
+import 'core/realtime_events.dart';
 import 'core/theme.dart';
 import 'features/appointments/appointments_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/doctors/doctors_screen.dart';
 import 'features/health/health_screen.dart';
+import 'features/health/water_quick_add_widget.dart';
 import 'features/home/home_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'localization/strings.dart';
@@ -12,7 +20,16 @@ import 'widgets/app_backdrop.dart';
 import 'widgets/glass_bottom_bar.dart';
 import 'widgets/loading_screen.dart';
 
-void main() => runApp(const SalomatApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isAndroid) {
+    await HomeWidget.registerInteractivityCallback(
+      waterQuickAddWidgetCallback,
+    );
+  }
+  await MobilePushNotifications.instance.initialize();
+  runApp(const SalomatApp());
+}
 
 class SalomatApp extends StatefulWidget {
   const SalomatApp({super.key});
@@ -80,17 +97,50 @@ class RootShell extends StatefulWidget {
 
 class _RootShellState extends State<RootShell> {
   late int _index;
+  StreamSubscription<RealtimeEvent>? _eventSubscription;
 
   @override
   void initState() {
     super.initState();
     _index = widget.isSignedIn ? 0 : 1;
+    if (widget.isSignedIn) _startRealtime();
   }
 
   @override
   void didUpdateWidget(covariant RootShell oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isSignedIn && !widget.isSignedIn) _index = 1;
+    if (!oldWidget.isSignedIn && widget.isSignedIn) _startRealtime();
+    if (oldWidget.isSignedIn && !widget.isSignedIn) _stopRealtime();
+  }
+
+  @override
+  void dispose() {
+    _stopRealtime();
+    super.dispose();
+  }
+
+  void _startRealtime() {
+    RealtimeEvents.instance.start();
+    _eventSubscription ??= RealtimeEvents.instance.stream.listen((event) {
+      if (event.type != 'notification' || event.data is! Map) return;
+      final notification = event.data as Map;
+      final id = notification['id']?.toString();
+      final title = notification['title']?.toString();
+      if (id == null || title == null) return;
+      unawaited(MobilePushNotifications.instance
+          .show(id, title, notification['body']?.toString())
+          .catchError((Object error) {
+        debugPrint('Could not display notification: $error');
+      }));
+    });
+  }
+
+  void _stopRealtime() {
+    final subscription = _eventSubscription;
+    _eventSubscription = null;
+    if (subscription != null) unawaited(subscription.cancel());
+    unawaited(RealtimeEvents.instance.stop());
   }
 
   Future<bool> _requestSignIn() async {

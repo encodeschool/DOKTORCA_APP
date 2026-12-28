@@ -23,9 +23,11 @@ spring:
   servlet:
     multipart:
       max-file-size: 10MB
-      max-request-size: 10MB
+      max-request-size: 11MB
 
 app:
+  push:
+    firebase-service-account-json: ${FIREBASE_SERVICE_ACCOUNT_JSON:}
   jwt:
     secret: ${JWT_SECRET:change-me-change-me-change-me-change-me-1234}
     access-minutes: 30

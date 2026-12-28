@@ -4,11 +4,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../localization/strings.dart';
 import '../../widgets/glass_surface.dart';
 import 'salomat_ble_protocol.dart';
 import 'salomat_ble_service.dart';
+import 'ecg_monitor_screen.dart';
+import 'health_widget_sync.dart';
+import 'pulse_monitor_screen.dart';
 
 class WearableBandPanel extends StatefulWidget {
   const WearableBandPanel({super.key});
@@ -17,7 +21,10 @@ class WearableBandPanel extends StatefulWidget {
   State<WearableBandPanel> createState() => _WearableBandPanelState();
 }
 
-class _WearableBandPanelState extends State<WearableBandPanel> {
+class _WearableBandPanelState extends State<WearableBandPanel>
+    with AutomaticKeepAliveClientMixin<WearableBandPanel> {
+  static const _savedDeviceIdKey = 'salomat_wearable_band_remote_id';
+
   final _service = SalomatBleService();
   StreamSubscription<SalomatWearablePacket>? _packetSub;
   StreamSubscription<SalomatXrayStatus>? _xraySub;
@@ -27,9 +34,13 @@ class _WearableBandPanelState extends State<WearableBandPanel> {
   SalomatXrayStatus? _xray;
   bool _connected = false;
   bool _scanning = false;
+  bool _restoringConnection = false;
   bool _sosActive = false;
   int? _battery;
   String? _error;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -37,6 +48,7 @@ class _WearableBandPanelState extends State<WearableBandPanel> {
     _packetSub = _service.measurements.listen((packet) {
       if (!mounted) return;
       setState(() => _packet = packet);
+      unawaited(HealthWidgetSync.updateWearablePacket(packet));
     });
     _xraySub = _service.xrayEvents.listen((status) {
       if (!mounted) return;
@@ -48,8 +60,22 @@ class _WearableBandPanelState extends State<WearableBandPanel> {
     });
     _connectionSub = _service.connectionStates.listen((state) {
       if (!mounted) return;
-      setState(() => _connected = state == BluetoothConnectionState.connected);
+      setState(() {
+        _connected = state == BluetoothConnectionState.connected;
+        unawaited(
+          HealthWidgetSync.updateWearableConnection(_connected),
+        );
+        if (_connected) {
+          _error = null;
+        } else {
+          _packet = null;
+          _xray = null;
+          _battery = null;
+          _sosActive = false;
+        }
+      });
     });
+    unawaited(_restoreSavedConnection());
   }
 
   Future<bool> _requestPermissions() async {
@@ -69,20 +95,20 @@ class _WearableBandPanelState extends State<WearableBandPanel> {
   Future<void> _connect() async {
     setState(() {
       _scanning = true;
+      _restoringConnection = false;
       _error = null;
     });
     try {
       if (!await _requestPermissions()) {
         throw StateError(Strings.t('bandPermissionDenied'));
       }
+      if (!mounted) return;
       final results = await _service.scan();
       if (results.isEmpty) {
         throw StateError(Strings.t('bandNotFound'));
       }
-      await _service.connect(results.first.device);
-      await _service.requestSnapshot();
-      _battery = await _service.readBatteryPercent();
-      if (mounted) setState(() => _connected = true);
+      if (!mounted) return;
+      await _connectDevice(results.first.device);
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
@@ -90,15 +116,73 @@ class _WearableBandPanelState extends State<WearableBandPanel> {
     }
   }
 
+  Future<void> _restoreSavedConnection() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final remoteId = preferences.getString(_savedDeviceIdKey);
+      if (remoteId == null || remoteId.isEmpty || !mounted) return;
+
+      setState(() {
+        _scanning = true;
+        _restoringConnection = true;
+        _error = null;
+      });
+      if (!await _requestPermissions()) {
+        throw StateError(Strings.t('bandPermissionDenied'));
+      }
+      if (!mounted) return;
+
+      await _connectDevice(BluetoothDevice.fromId(remoteId));
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) {
+        setState(() {
+          _scanning = false;
+          _restoringConnection = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _connectDevice(BluetoothDevice device) async {
+    await _service.connect(device);
+    if (!mounted) {
+      await _service.disconnect();
+      return;
+    }
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_savedDeviceIdKey, device.remoteId.str);
+    await _service.requestSnapshot();
+    final battery = await _service.readBatteryPercent();
+    if (!mounted) return;
+    setState(() {
+      _connected = true;
+      _battery = battery;
+      _error = null;
+      _restoringConnection = false;
+    });
+  }
+
   Future<void> _disconnect() async {
     await _service.disconnect();
+    Object? persistenceError;
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.remove(_savedDeviceIdKey);
+    } catch (error) {
+      persistenceError = error;
+    }
     if (!mounted) return;
     setState(() {
       _connected = false;
+      _scanning = false;
+      _restoringConnection = false;
       _packet = null;
       _xray = null;
       _battery = null;
       _sosActive = false;
+      _error = persistenceError?.toString();
     });
   }
 
@@ -116,15 +200,24 @@ class _WearableBandPanelState extends State<WearableBandPanel> {
     _xraySub?.cancel();
     _sosSub?.cancel();
     _connectionSub?.cancel();
+    if (_connected) {
+      unawaited(HealthWidgetSync.updateWearableConnection(false));
+    }
     _service.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final packet = _packet;
+    final statusColor = _connected
+        ? scheme.primary
+        : _restoringConnection
+            ? scheme.onSurfaceVariant
+            : scheme.error;
 
     return GlassSurface(
       padding: const EdgeInsets.all(16),
@@ -152,18 +245,37 @@ class _WearableBandPanelState extends State<WearableBandPanel> {
                   children: [
                     Text(
                       Strings.t('bandTitle'),
-                      style: text.titleMedium
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
-                    Text(
-                      _connected
-                          ? Strings.t('bandConnected')
-                          : Strings.t('bandDisconnected'),
-                      style: text.bodySmall?.copyWith(
-                        color: _connected
-                            ? scheme.primary
-                            : scheme.onSurfaceVariant,
-                      ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            _connected
+                                ? Strings.t('bandConnected')
+                                : _restoringConnection
+                                    ? Strings.t('bandConnecting')
+                                    : Strings.t('bandDisconnected'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodySmall?.copyWith(color: statusColor),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -187,7 +299,11 @@ class _WearableBandPanelState extends State<WearableBandPanel> {
                       ),
                 label: Text(
                   _scanning
-                      ? Strings.t('bandScanning')
+                      ? Strings.t(
+                          _restoringConnection
+                              ? 'bandConnecting'
+                              : 'bandScanning',
+                        )
                       : _connected
                           ? Strings.t('bandDisconnect')
                           : Strings.t('bandConnect'),
@@ -215,15 +331,30 @@ class _WearableBandPanelState extends State<WearableBandPanel> {
                   _BandMetric(
                     icon: Icons.favorite_rounded,
                     label: Strings.t('bandHeartRate'),
-                    value: '${packet.heartRateBpm} bpm',
+                    value: packet.heartRateBpm > 0
+                        ? '${packet.heartRateBpm} bpm'
+                        : Strings.t('pulseNoReading'),
                     note: packet.syntheticHeartRate
                         ? Strings.t('bandDemoOnly')
                         : null,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => PulseMonitorScreen(
+                            initialPacket: packet,
+                            measurements: _service.measurements,
+                            connectionStates: _service.connectionStates,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   _BandMetric(
                     icon: Icons.water_drop_outlined,
                     label: Strings.t('bandSpO2'),
-                    value: '${packet.spo2Percent}%',
+                    value: packet.spo2Percent > 0
+                        ? '${packet.spo2Percent}%'
+                        : Strings.t('pulseNoReading'),
                   ),
                   _BandMetric(
                     icon: Icons.thermostat_outlined,
@@ -234,7 +365,18 @@ class _WearableBandPanelState extends State<WearableBandPanel> {
                     icon: Icons.monitor_heart_outlined,
                     label: Strings.t('bandECG'),
                     value: '${packet.ecgMillivolts} mV',
-                    note: Strings.t('bandDemoOnly'),
+                    note: packet.ecgDemo ? Strings.t('bandDemoOnly') : null,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => EcgMonitorScreen(
+                            initialPacket: packet,
+                            measurements: _service.measurements,
+                            connectionStates: _service.connectionStates,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   _BandMetric(
                     icon: Icons.battery_std_rounded,
@@ -339,44 +481,80 @@ class _BandMetric extends StatelessWidget {
     required this.label,
     required this.value,
     this.note,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String value;
   final String? note;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withAlpha(90),
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Material(
+      color: scheme.surfaceContainerHighest.withAlpha(90),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 19, color: scheme.primary),
-          const SizedBox(height: 7),
-          Text(
-            label,
-            style: text.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 19, color: scheme.primary),
+                  const Spacer(),
+                  if (onTap != null)
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 7),
+              Text(
+                label,
+                style: text.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              AnimatedSwitcher(
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.12),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: Text(
+                  value,
+                  key: ValueKey(value),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              if (note != null)
+                Text(
+                  note!,
+                  style: text.labelSmall?.copyWith(color: scheme.secondary),
+                ),
+            ],
           ),
-          Text(
-            value,
-            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          if (note != null)
-            Text(
-              note!,
-              style: text.labelSmall?.copyWith(color: scheme.secondary),
-            ),
-        ],
+        ),
       ),
     );
   }

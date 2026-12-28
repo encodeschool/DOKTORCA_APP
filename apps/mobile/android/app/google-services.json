@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "682801846937",
+    "project_id": "doktorca",
+    "storage_bucket": "doktorca.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:682801846937:android:dfaeffc83b08545415b608",
+        "android_client_info": {
+          "package_name": "uz.encode.doktorca"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDhAx_h6vI3VymtaTuoyO-o3Oxq_aRAUy4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

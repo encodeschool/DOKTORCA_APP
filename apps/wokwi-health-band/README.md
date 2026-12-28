@@ -7,7 +7,7 @@ provides a virtual X-ray demo status flow. The ESP32 is the BLE peripheral /
 GATT server; the phone is the central / GATT client. The SOS button held for
 3 seconds activates the LED, buzzer and BLE SOS notification.
 
-> **Prototype only:** this is not a medical device or emergency system. PPG/HRV/sleep/recovery algorithms are not clinically validated. The potentiometer-generated BPM and fixed 100% battery are simulated. Do not rely on SOS for emergency response.
+> **Prototype only:** this is not a medical device or emergency system. Pulse and SpO2 are estimates from the MAX30102 and are not clinically validated. When no usable pulse signal is detected, the device reports no reading; it does not generate a fallback BPM. The fixed 100% battery is simulated. Do not rely on SOS for emergency response.
 
 ## Wiring / Wokwi
 
@@ -17,7 +17,6 @@ The `diagram.json` in this archive is the wiring layout supplied in the conversa
 - 3V3 and GND: both sensors.
 - GPIO13: red SOS pushbutton to GND; hold 3 seconds.
 - GPIO14: green step-test pushbutton to GND.
-- GPIO34: heart-rate fallback potentiometer.
 - GPIO35: virtual ECG/EKG waveform potentiometer.
 - GPIO32: virtual X-ray demo button.
 - GPIO33: virtual X-ray quality potentiometer.
@@ -31,7 +30,9 @@ The `diagram.json` in this archive is the wiring layout supplied in the conversa
 3. Build: `pio run`.
 4. Start Wokwi from `diagram.json`; open Serial Monitor at 115200 baud.
 5. For a physical board, flash with `pio run -t upload`.
-6. Use a BLE scanner or your Flutter app to find `SALOMAT-BAND`.
+6. Place a finger gently over the MAX30102 sensor during bench tests. Keep it
+   still while the sensor detects a pulse. Use a BLE scanner or your Flutter
+   app to find `SALOMAT-BAND`.
 
 PlatformIO dependencies are declared in `platformio.ini`: NimBLE-Arduino, SparkFun MAX3010x, Adafruit MPU6050, and Adafruit Unified Sensor. Build has not been verified in this environment; compile with your installed PlatformIO toolchain before hardware use.
 

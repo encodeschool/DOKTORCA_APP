@@ -46,16 +46,6 @@
     },
     {
       "type": "wokwi-potentiometer",
-      "id": "pulseInput",
-      "top": 480,
-      "left": 300,
-      "attrs": {
-        "value": "0.28",
-        "label": "Heart-rate demo"
-      }
-    },
-    {
-      "type": "wokwi-potentiometer",
       "id": "ecgInput",
       "top": 590,
       "left": 300,
@@ -124,9 +114,6 @@
     ["esp:GND.1", "sos:2.l", "black", ["v0"]],
     ["esp:14", "walk:1.l", "green", ["v0"]],
     ["esp:GND.1", "walk:2.l", "black", ["v0"]],
-    ["esp:34", "pulseInput:SIG", "purple", ["v0"]],
-    ["esp:3V3", "pulseInput:VCC", "red", ["v0"]],
-    ["esp:GND.1", "pulseInput:GND", "black", ["v0"]],
     ["esp:35", "ecgInput:SIG", "cyan", ["v0"]],
     ["esp:3V3", "ecgInput:VCC", "red", ["v0"]],
     ["esp:GND.1", "ecgInput:GND", "black", ["v0"]],

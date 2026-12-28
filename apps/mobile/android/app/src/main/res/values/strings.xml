@@ -1,0 +1,8 @@
+<resources>
+    <string name="daily_wellness_widget_label">Daily wellness</string>
+    <string name="daily_wellness_widget_description">Steps and water at a glance</string>
+    <string name="health_vitals_widget_label">Health readings</string>
+    <string name="health_vitals_widget_description">Recent measurements and wearable status</string>
+    <string name="water_quick_add_widget_label">Quick add water</string>
+    <string name="water_quick_add_widget_description">Log a 250 ml glass and track today’s hydration</string>
+</resources>

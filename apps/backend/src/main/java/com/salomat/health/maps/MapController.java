@@ -1,16 +1,39 @@
 package com.salomat.health.maps;
 
+import com.salomat.health.doctor.DoctorRepository;
 import com.salomat.health.maps.MapProvider.*;
+import com.salomat.health.place.PlaceRepository;
+import com.salomat.health.user.UserRepository;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
 
-/** Map helpers for the apps. Needs a logged-in user so the public OSM servers cannot be abused through us. */
+/** Map helpers and public aggregate totals for the health network. */
 @RestController
 @RequestMapping("/api/v1/maps")
 public class MapController {
     private final MapProvider provider;
+    private final PlaceRepository places;
+    private final DoctorRepository doctors;
+    private final UserRepository users;
 
-    public MapController(MapProvider provider) { this.provider = provider; }
+    public MapController(MapProvider provider, PlaceRepository places,
+                         DoctorRepository doctors, UserRepository users) {
+        this.provider = provider;
+        this.places = places;
+        this.doctors = doctors;
+        this.users = users;
+    }
+
+    @GetMapping("/summary")
+    public MapSummary summary() {
+        return new MapSummary(
+                places.countByType("PHARMACY"),
+                places.countByType("LABORATORY"),
+                places.countByType("CLINIC"),
+                places.countByType("HOSPITAL"),
+                doctors.count(),
+                users.count());
+    }
 
     /** "Search by city" when location permission is denied. */
     @GetMapping("/geocode")

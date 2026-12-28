@@ -17,4 +17,8 @@ public class Message {
     private String body;
     @Column(name = "is_read") private boolean read;
     @Column(name = "sent_at") private Instant sentAt = Instant.now();
+    @Column(name = "media_storage_key") private String mediaStorageKey;
+    @Column(name = "media_type") private String mediaType;
+    @Column(name = "media_name") private String mediaName;
+    @Column(name = "media_size") private Long mediaSize;
 }

@@ -1,17 +1,23 @@
 package com.salomat.health.notification;
 
+import com.salomat.health.realtime.RealtimeEventHub;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
-/**
- * In-app notifications. Push (Firebase), email and SMS are added later by
- * extending send() with more channels.
- */
+/** Stores notifications, streams them to connected clients and dispatches optional FCM push. */
 @Service
 public class NotificationService {
     private final NotificationRepository repository;
+    private final RealtimeEventHub events;
+    private final FirebasePushService push;
 
-    public NotificationService(NotificationRepository repository) { this.repository = repository; }
+    public NotificationService(NotificationRepository repository,
+                                RealtimeEventHub events,
+                                FirebasePushService push) {
+        this.repository = repository;
+        this.events = events;
+        this.push = push;
+    }
 
     public void send(UUID userId, String type, String title, String body) {
         Notification n = new Notification();
@@ -19,6 +25,10 @@ public class NotificationService {
         n.setType(type);
         n.setTitle(title);
         n.setBody(body);
-        repository.save(n);
+        Notification saved = repository.save(n);
+        events.afterCommit(() -> {
+            events.publish(saved.getUserId(), "notification", saved);
+            push.send(saved);
+        });
     }
 }

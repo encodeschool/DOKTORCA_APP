@@ -54,9 +54,14 @@ Flags:
 
 - bit 0: MAX30102 detected
 - bit 1: MPU6050 detected
-- bit 2: heart rate fallback is synthetic
+- bit 2: heart rate is synthetic (legacy firmware only; current firmware does not synthesize BPM)
 - bit 3: ECG/EKG value is virtual demo input
 - bit 4: X-ray status is virtual demo data
+
+A heart-rate byte of `0` means no valid pulse is currently available. The
+firmware reports zero when the MAX30102 is absent, no finger signal is
+detected, or beat detection times out. Clients must not display zero as a
+measured pulse.
 
 The virtual X-ray characteristic sends 4 bytes:
 

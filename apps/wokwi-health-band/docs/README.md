@@ -21,7 +21,6 @@ The drawings above are original schematics, not product photos or a PCB layout.
 | MPU6050 breakout | Acceleration-based motion and approximate step detection |
 | Red momentary pushbutton | Long-press SOS demo input |
 | Green momentary pushbutton | Adds one step for repeatable testing |
-| Potentiometer | Simulated BPM control when a pulse signal is unavailable |
 | ECG/EKG potentiometer | Virtual ECG/EKG demo waveform input |
 | Virtual X-ray button | Starts a demo-only X-ray status flow |
 | X-ray quality potentiometer | Sets virtual demo quality |
@@ -45,7 +44,6 @@ This table is the source-of-truth pin map for
 | GND | Sensor grounds, potentiometer GND, button returns, LED cathode, buzzer pin 2 | Common ground |
 | GPIO 13 | SOS button terminal 1 | Other switch terminal to GND; active-low, hold for 3 seconds |
 | GPIO 14 | Step button terminal 1 | Other switch terminal to GND; one count per press |
-| GPIO 34 | Potentiometer SIG | ADC input for synthetic BPM only |
 | GPIO 35 | ECG/EKG demo potentiometer SIG | Virtual waveform input |
 | GPIO 32 | Virtual X-ray demo button | Active-low |
 | GPIO 33 | Virtual X-ray quality potentiometer SIG | Virtual quality input |
@@ -160,8 +158,9 @@ fail. Do not route a production token through a simulator or public gateway.
 
 ### 5. Exercise the demo and see data in the app
 
-- Turn the heart-rate potentiometer to change the fallback BPM (approximately 45–150).
-  Serial samples mark this source as `simulated`; it is not a measurement.
+- Place a finger gently on the MAX30102 model/sensor and keep still while it
+  detects a pulse. Heart rate remains unavailable until valid beats are found;
+  no potentiometer or fabricated BPM fallback is used.
 - Press **Step test** once to increment the test counter and immediately upload
   the updated cumulative step count, or move the MPU6050 model to exercise its
   threshold-based step detection.
@@ -176,10 +175,12 @@ fail. Do not route a production token through a simulator or public gateway.
   The latest `HEART_RATE` and `STEP_COUNT` readings should have source
   `WOKWI_SIMULATION`.
 
-The firmware sends an initial zero step value at startup, uploads pulse and
-motion-detected steps about once a minute, and uploads button-driven test steps
-immediately. Restarting Wokwi resets the in-memory step count. The current
-step total is not stored per calendar day and does not roll over at midnight.
+The firmware sends an initial zero step value at startup, uploads valid pulse
+and oxygen readings plus motion-detected steps about once a minute, and uploads
+button-driven test steps immediately. It skips pulse/oxygen uploads when the
+sensor has no valid reading. Restarting Wokwi resets the in-memory step count.
+The current step total is not stored per calendar day and does not roll over at
+midnight.
 
 ## What the SOS demo does—and does not do
 
@@ -199,23 +200,22 @@ The current diagram can guide a **USB-powered breadboard test**, not a
 wearable build. Assemble with power disconnected:
 
 1. Put the ESP32 DevKit on a breadboard and identify its `3V3`, `GND`, GPIO 21,
-   22, 13, 14, 34, 2, and 27 labels.
+   22, 13, 14, 2, and 27 labels.
 2. Wire both sensor I2C buses in parallel on GPIO 21/22 and connect their
    power only after confirming the breakout's voltage specification.
 3. Wire each normally-open button between its GPIO and GND. Firmware enables
    the internal pull-up, so no external pull-up is needed for this prototype.
-4. Wire the potentiometer ends to 3V3/GND and its wiper to GPIO 34.
-5. Connect GPIO 2 through the 220 Ω resistor to the LED anode and return the
+4. Connect GPIO 2 through the 220 Ω resistor to the LED anode and return the
    cathode to GND. Connect the simulated buzzer between GPIO 27 and GND.
-6. Inspect for shorts, power by USB, and run the same PlatformIO firmware only
+5. Inspect for shorts, power by USB, and run the same PlatformIO firmware only
    after confirming the real modules match the simulated pin labels.
 
-The code detects beats from MAX30102 infrared samples and falls back to the
-potentiometer if the sensor is absent or no beat is found. The MPU6050 step
-algorithm is a simple acceleration threshold. Neither algorithm has been
-validated for accuracy, fit, skin tone, motion, or clinical use. A physical
-prototype needs sensor characterization and calibration against appropriate
-reference equipment before any health claim.
+The code detects beats from MAX30102 infrared samples and reports no heart
+rate when the sensor is absent, no finger is detected, or beats time out. The
+MPU6050 step algorithm is a simple acceleration threshold. Neither algorithm
+has been validated for accuracy, fit, skin tone, motion, or clinical use. A
+physical prototype needs sensor characterization and calibration against
+appropriate reference equipment before any health claim.
 
 ## Production readiness: work still required
 
@@ -268,7 +268,7 @@ minimum, plan and verify all of the following before a real-user release:
 | Wi-Fi/API unavailable in Wokwi | Enable Private IoT Gateway; confirm backend port 8080 is reachable and the URL is `host.wokwi.internal`, not `10.0.2.2` |
 | HTTP 401 from measurements | The short-lived token expired; rerun `configure-local.ps1`, rebuild, and restart the simulator |
 | Health page does not show readings | Confirm the app and firmware use the same account/family profile; keep Health open and check for upload errors in the Wokwi serial monitor |
-| MAX30102 or MPU6050 is not detected | Check common GND, 3.3 V compatibility, SDA/SCL wiring, and module labels; the demo has simulated fallbacks |
+| MAX30102 or MPU6050 is not detected | Check common GND, 3.3 V compatibility, SDA/SCL wiring, and module labels; pulse stays unavailable when the MAX30102 cannot provide a signal |
 | SOS only sounds locally | Expected: server-side SOS dispatch and notifications are not implemented |
 
 For firmware and simulator behavior, see the project

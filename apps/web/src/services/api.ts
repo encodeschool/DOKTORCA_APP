@@ -22,6 +22,14 @@ export interface NearbyPlace {
   id: number; type: string; name: string; address?: string; phone?: string; openingHours?: string;
   website?: string; email?: string; imageUrl?: string; latitude: number; longitude: number; distanceKm: number;
 }
+export interface MapSummary {
+  pharmacies: number;
+  laboratories: number;
+  clinics: number;
+  hospitals: number;
+  doctors: number;
+  users: number;
+}
 export interface PharmacyCatalogOffer {
   source: string;
   sourceProductId: string;
@@ -60,6 +68,12 @@ export interface GrowthResponse {
 export interface Prescription { id: string; issuedAt: string; items: { name: string; dose?: string; frequency?: string; duration?: string; instructions?: string }[] }
 export interface JourneyStep { title: string; subtitle: string; state: "DONE" | "CURRENT" | "TODO" }
 export interface AppNotification { id: string; type: string; title: string; body?: string | null; read: boolean; createdAt: string }
+export interface ChatPeer { id: string; fullName: string }
+export interface ChatMessage {
+  id: string; senderId: string; recipientId: string; body: string; read: boolean;
+  mediaUrl?: string | null; mediaType?: string | null; mediaName?: string | null;
+  mediaSize?: number | null; sentAt: string;
+}
 export interface TimelineEvent {
   id: string; memberId: string | null; type: string; title: string; details?: string; occurredAt: string;
 }
@@ -75,6 +89,16 @@ export const session = {
     window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
   },
   clear: () => {
+    const token = localStorage.getItem("pushToken");
+    const accessToken = localStorage.getItem("accessToken");
+    if (token && accessToken) {
+      void fetch(`${API_URL}/notifications/devices`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ token, platform: "WEB" }),
+      }).catch((error: unknown) => console.error("Could not remove push registration.", error));
+    }
+    localStorage.removeItem("pushToken");
     localStorage.removeItem("accessToken");
     localStorage.removeItem("refreshToken");
     window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
@@ -91,7 +115,10 @@ export const session = {
 
 async function refreshTokens(): Promise<boolean> {
   const refreshToken = localStorage.getItem("refreshToken");
-  if (!refreshToken) return false;
+  if (!refreshToken) {
+    session.clear();
+    return false;
+  }
   const res = await fetch(`${API_URL}/auth/refresh`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refreshToken }),
   });
@@ -104,9 +131,14 @@ async function refreshTokens(): Promise<boolean> {
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const isAuthRequest = path.startsWith("/auth/");
   const token = isAuthRequest ? null : localStorage.getItem("accessToken");
+  const headers = new Headers(init.headers);
+  if (!(init.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token) headers.set("Authorization", `Bearer ${token}`);
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers },
+    headers,
   });
   if (res.status === 401 && retry && !isAuthRequest && (await refreshTokens())) return request<T>(path, init, false);
   if (!res.ok) {
@@ -118,6 +150,72 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 const get = <T,>(path: string) => request<T>(path);
 const post = <T,>(path: string, body?: unknown) => request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined });
 const put = <T,>(path: string, body: unknown) => request<T>(path, { method: "PUT", body: JSON.stringify(body) });
+
+async function requestBlob(path: string, retry = true): Promise<Blob> {
+  const token = localStorage.getItem("accessToken");
+  const res = await fetch(`${API_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (res.status === 401 && retry && (await refreshTokens())) return requestBlob(path, false);
+  if (!res.ok) {
+    const err: ApiError = await res.json().catch(() => ({ code: "NETWORK", message: "Request failed", details: [] }));
+    throw err;
+  }
+  return res.blob();
+}
+
+export interface RealtimeEvent { type: string; data: unknown }
+async function consumeEvents(
+  signal: AbortSignal,
+  onEvent: (event: RealtimeEvent) => void,
+  retryAuth = true,
+): Promise<void> {
+  const token = localStorage.getItem("accessToken");
+  if (!token) {
+    session.clear();
+    throw new Error("Realtime authentication required.");
+  }
+  const res = await fetch(`${API_URL}/events`, {
+    headers: { Accept: "text/event-stream", Authorization: `Bearer ${token}` },
+    signal,
+  });
+  if (res.status === 401) {
+    if (signal.aborted) return;
+    if (retryAuth && await refreshTokens()) return consumeEvents(signal, onEvent, false);
+    session.clear();
+    throw new Error("Realtime authentication failed. Please sign in again.");
+  }
+  if (!res.ok || !res.body) throw new Error(`Realtime connection failed (${res.status})`);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let eventType = "message";
+  let dataLines: string[] = [];
+  const dispatch = () => {
+    if (dataLines.length) {
+      const raw = dataLines.join("\n");
+      try {
+        onEvent({ type: eventType, data: JSON.parse(raw) as unknown });
+      } catch {
+        onEvent({ type: eventType, data: raw });
+      }
+    }
+    eventType = "message";
+    dataLines = [];
+  };
+  while (!signal.aborted) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line) { dispatch(); continue; }
+      if (line.startsWith("event:")) eventType = line.slice(6).trim();
+      if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+    }
+  }
+}
 
 function normalizePhoneNumber(phoneNumber: string): string {
   const compact = phoneNumber.trim().replace(/[\s().-]/g, "");
@@ -158,6 +256,7 @@ export const api = {
     return get<PharmacyCatalogOffer[]>(`/pharmacy-catalog?${params}`);
   },
   geocode: (q: string) => get<GeoResult[]>(`/maps/geocode?q=${encodeURIComponent(q)}`),
+  mapSummary: () => get<MapSummary>("/maps/summary"),
   doctor: (id: number) => get<DoctorProfile>(`/doctors/${id}`),
   reviews: (id: number) => get<Review[]>(`/doctors/${id}/reviews`),
   slots: (id: number, date: string) => get<string[]>(`/doctors/${id}/slots?date=${date}`),
@@ -187,4 +286,22 @@ export const api = {
   notifications: () => get<AppNotification[]>("/notifications"),
   unreadNotificationCount: () => get<{ count: number }>("/notifications/unread-count"),
   markNotificationRead: (id: string) => post<void>(`/notifications/${id}/read`),
+  pushStatus: () => get<{ configured: boolean }>("/notifications/push-status"),
+  peers: () => get<ChatPeer[]>("/messages/peers"),
+  conversation: (peerId: string) => get<ChatMessage[]>(`/messages/with/${peerId}`),
+  sendMessage: (recipientId: string, body: string) =>
+    post<ChatMessage>("/messages", { recipientId, body }),
+  sendMessageMedia: (recipientId: string, body: string, file: File) => {
+    const data = new FormData();
+    data.append("recipientId", recipientId);
+    if (body.trim()) data.append("body", body.trim());
+    data.append("file", file);
+    return request<ChatMessage>("/messages/media", { method: "POST", body: data });
+  },
+  messageMedia: (messageId: string) => requestBlob(`/messages/${messageId}/media`),
+  registerPushDevice: async (token: string) => {
+    await post<void>("/notifications/devices", { token, platform: "WEB" });
+    localStorage.setItem("pushToken", token);
+  },
+  subscribeEvents: consumeEvents,
 };

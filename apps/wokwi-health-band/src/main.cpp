@@ -21,7 +21,6 @@ constexpr uint8_t PIN_I2C_SDA = 21;
 constexpr uint8_t PIN_I2C_SCL = 22;
 constexpr uint8_t PIN_SOS_BUTTON = 13;
 constexpr uint8_t PIN_STEP_BUTTON = 14;
-constexpr uint8_t PIN_PULSE_POT = 34;
 constexpr uint8_t PIN_ECG_POT = 35;
 constexpr uint8_t PIN_XRAY_BUTTON = 32;
 constexpr uint8_t PIN_XRAY_POT = 33;
@@ -33,10 +32,13 @@ constexpr uint32_t XRAY_SCAN_MS = 3000;
 constexpr uint32_t BLE_SAMPLE_INTERVAL_MS = 2000;
 constexpr uint32_t SERIAL_SAMPLE_INTERVAL_MS = 2000;
 constexpr uint32_t API_UPLOAD_INTERVAL_MS = 60000;
+constexpr uint32_t HEART_RATE_TIMEOUT_MS = 4000;
 constexpr uint32_t STEP_DEBOUNCE_MS = 280;
 constexpr size_t HISTORY_CAPACITY = 60;
+constexpr size_t HEART_RATE_AVERAGE_COUNT = 4;
 constexpr float STEP_DELTA_THRESHOLD = 1.8f;
 constexpr float STEP_REARM_THRESHOLD = 0.7f;
+constexpr uint32_t MIN_FINGER_IR = 50000;
 constexpr char WIFI_SSID[] = "Wokwi-GUEST";
 constexpr char WIFI_PASSWORD[] = "";
 
@@ -54,7 +56,6 @@ MAX30105 ppg;
 Adafruit_MPU6050 imu;
 bool ppgReady = false;
 bool imuReady = false;
-bool syntheticPulse = true;
 bool sosTiming = false;
 bool sosTriggered = false;
 bool stepButtonPrevious = false;
@@ -62,6 +63,9 @@ bool xrayButtonPrevious = false;
 bool stepArmed = true;
 uint32_t sosPressedAt = 0;
 uint32_t lastBeatAt = 0;
+uint16_t beatIntervals[HEART_RATE_AVERAGE_COUNT] = {};
+size_t beatIntervalIndex = 0;
+size_t beatIntervalCount = 0;
 uint32_t lastStepAt = 0;
 uint32_t lastBleAt = 0;
 uint32_t lastSerialAt = 0;
@@ -70,8 +74,8 @@ uint32_t lastTemperatureAt = 0;
 uint32_t xrayStartedAt = 0;
 uint32_t stepsToday = 0;
 float previousMagnitude = 9.81f;
-int heartRateBpm = 72;
-int spo2Percent = 98;
+int heartRateBpm = 0;
+int spo2Percent = 0;
 int temperatureCtenths = 365;
 int16_t ecgMillivolts = 0;
 uint8_t xrayStatus = 0;
@@ -133,7 +137,7 @@ WearablePacketV2 makePacket() {
   packet.xrayStatus = xrayStatus;
   packet.xrayQuality = xrayQuality;
   packet.flags = (ppgReady ? 0x01 : 0) | (imuReady ? 0x02 : 0) |
-                 (syntheticPulse ? 0x04 : 0) | 0x08 | 0x10;
+                 0x08 | 0x10;
   return packet;
 }
 
@@ -303,12 +307,12 @@ void beginSensors() {
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
   ppgReady = ppg.begin(Wire, I2C_SPEED_STANDARD);
   if (ppgReady) {
-    ppg.setup(60, 4, 2, 100, 411, 4096);
+    ppg.setup(60, 1, 2, 100, 411, 4096);
     ppg.setPulseAmplitudeRed(0x0A);
     ppg.setPulseAmplitudeIR(0x1F);
     Serial.println("MAX30102 detected.");
   } else {
-    Serial.println("MAX30102 unavailable; demo BPM fallback is active.");
+    Serial.println("MAX30102 unavailable; heart rate will remain unavailable.");
   }
 
   imuReady = imu.begin(0x68, &Wire);
@@ -323,25 +327,68 @@ void beginSensors() {
 }
 
 void updateOpticalSensors() {
-  if (!ppgReady) return;
+  if (!ppgReady) {
+    heartRateBpm = 0;
+    spo2Percent = 0;
+    lastBeatAt = 0;
+    beatIntervalCount = 0;
+    beatIntervalIndex = 0;
+    return;
+  }
   ppg.check();
+  const uint32_t now = millis();
+  if (lastBeatAt != 0 && now - lastBeatAt > HEART_RATE_TIMEOUT_MS) {
+    heartRateBpm = 0;
+    spo2Percent = 0;
+    lastBeatAt = 0;
+    beatIntervalCount = 0;
+    beatIntervalIndex = 0;
+  }
   if (!ppg.available()) return;
 
   const uint32_t ir = ppg.getIR();
   const uint32_t red = ppg.getRed();
+  if (ir < MIN_FINGER_IR) {
+    if (opticalBufferIndex != 0) {
+      memset(irBuffer, 0, sizeof(irBuffer));
+      memset(redBuffer, 0, sizeof(redBuffer));
+      opticalBufferIndex = 0;
+    }
+    heartRateBpm = 0;
+    spo2Percent = 0;
+    lastBeatAt = 0;
+    beatIntervalCount = 0;
+    beatIntervalIndex = 0;
+    ppg.nextSample();
+    return;
+  }
+
   irBuffer[opticalBufferIndex] = ir;
   redBuffer[opticalBufferIndex] = red;
   opticalBufferIndex = (opticalBufferIndex + 1) % 100;
   ppg.nextSample();
 
-  const uint32_t now = millis();
   if (checkForBeat(ir)) {
     if (lastBeatAt != 0 && now > lastBeatAt) {
-      const float bpm =
-          60000.0f / static_cast<float>(now - lastBeatAt);
-      if (bpm >= 35.0f && bpm <= 200.0f) {
-        heartRateBpm = static_cast<int>(bpm + 0.5f);
-        syntheticPulse = false;
+      const uint32_t interval = now - lastBeatAt;
+      if (interval >= 300 && interval <= 1714) {
+        beatIntervals[beatIntervalIndex] = static_cast<uint16_t>(interval);
+        beatIntervalIndex = (beatIntervalIndex + 1) % HEART_RATE_AVERAGE_COUNT;
+        if (beatIntervalCount < HEART_RATE_AVERAGE_COUNT) {
+          ++beatIntervalCount;
+        }
+
+        uint32_t intervalTotal = 0;
+        for (size_t i = 0; i < beatIntervalCount; ++i) {
+          intervalTotal += beatIntervals[i];
+        }
+        const uint32_t averageInterval = intervalTotal / beatIntervalCount;
+        heartRateBpm = static_cast<int>((60000 + averageInterval / 2) /
+                                        averageInterval);
+      } else {
+        heartRateBpm = 0;
+        beatIntervalCount = 0;
+        beatIntervalIndex = 0;
       }
     }
     lastBeatAt = now;
@@ -357,22 +404,18 @@ void updateOpticalSensors() {
         &calculatedHeartRate, &validHeartRate);
     if (validSpo2 && calculatedSpo2 >= 70 && calculatedSpo2 <= 100) {
       spo2Percent = calculatedSpo2;
+    } else {
+      spo2Percent = 0;
     }
     if (validHeartRate && calculatedHeartRate >= 35 &&
         calculatedHeartRate <= 200) {
       heartRateBpm = calculatedHeartRate;
-      syntheticPulse = false;
     }
   }
 }
 
-void updateFallbackAndTemperature() {
+void updateTemperature() {
   const uint32_t now = millis();
-  if (syntheticPulse || now - lastBeatAt > 4000) {
-    const int knob = analogRead(PIN_PULSE_POT);
-    heartRateBpm = 45 + (knob * 105) / 4095;
-    syntheticPulse = true;
-  }
   if (ppgReady && now - lastTemperatureAt >= 1000) {
     lastTemperatureAt = now;
     temperatureCtenths =
@@ -467,7 +510,7 @@ void triggerSos() {
   }
   Serial.println("SOS DEMO TRIGGERED (not an emergency dispatch service).");
   if (hasApiCredentials()) {
-    postMeasurement("HEART_RATE", heartRateBpm);
+    if (heartRateBpm > 0) postMeasurement("HEART_RATE", heartRateBpm);
     postMeasurement("STEP_COUNT", stepsToday);
   }
 }
@@ -500,18 +543,22 @@ void printSample() {
       "{\"kind\":\"wearable_sample\",\"heartRateBpm\":%d,"
       "\"spo2Percent\":%d,\"temperatureC\":%.1f,\"stepsToday\":%lu,"
       "\"ecgMillivolts\":%d,\"xrayStatus\":%u,\"xrayQuality\":%u,"
-      "\"ppgDetected\":%s,\"imuDetected\":%s,\"demoOnly\":true}\n",
+      "\"ppgDetected\":%s,\"heartRateValid\":%s,"
+      "\"imuDetected\":%s,\"demoOnly\":true}\n",
       heartRateBpm, spo2Percent, temperatureCtenths / 10.0f,
       static_cast<unsigned long>(stepsToday), ecgMillivolts, xrayStatus,
-      xrayQuality, ppgReady ? "true" : "false", imuReady ? "true" : "false");
+      xrayQuality, ppgReady ? "true" : "false",
+      heartRateBpm > 0 ? "true" : "false", imuReady ? "true" : "false");
 }
 
 void uploadIfDue() {
   if (millis() - lastUploadAt < API_UPLOAD_INTERVAL_MS) return;
   lastUploadAt = millis();
   if (!hasApiCredentials()) return;
-  postMeasurement("HEART_RATE", heartRateBpm);
-  postMeasurement("OXYGEN_SATURATION", spo2Percent);
+  if (heartRateBpm > 0) postMeasurement("HEART_RATE", heartRateBpm);
+  if (spo2Percent > 0) {
+    postMeasurement("OXYGEN_SATURATION", spo2Percent);
+  }
   postMeasurement("TEMPERATURE", temperatureCtenths / 10.0);
   postMeasurement("STEP_COUNT", stepsToday);
 }
@@ -524,7 +571,6 @@ void setup() {
   pinMode(PIN_XRAY_BUTTON, INPUT_PULLUP);
   pinMode(PIN_SOS_LED, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
-  pinMode(PIN_PULSE_POT, INPUT);
   pinMode(PIN_ECG_POT, INPUT);
   pinMode(PIN_XRAY_POT, INPUT);
   analogReadResolution(12);
@@ -541,7 +587,7 @@ void setup() {
 
 void loop() {
   updateOpticalSensors();
-  updateFallbackAndTemperature();
+  updateTemperature();
   updateEcgDemo();
   updateMotionAndSteps();
   updateSosButton();

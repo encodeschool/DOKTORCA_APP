@@ -1,0 +1,8 @@
+<resources>
+    <string name="daily_wellness_widget_label">Активность и вода</string>
+    <string name="daily_wellness_widget_description">Шаги и вода за день</string>
+    <string name="health_vitals_widget_label">Показатели здоровья</string>
+    <string name="health_vitals_widget_description">Последние измерения и статус браслета</string>
+    <string name="water_quick_add_widget_label">Быстро добавить воду</string>
+    <string name="water_quick_add_widget_description">Запишите стакан воды 250 мл и следите за дневной нормой</string>
+</resources>

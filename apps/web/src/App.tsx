@@ -7,13 +7,14 @@ import DoctorPage from "./pages/DoctorPage";
 import DoctorsPage from "./pages/DoctorsPage";
 import FamilyPage from "./pages/FamilyPage";
 import HomePage from "./pages/HomePage";
+import MessagesPage from "./pages/MessagesPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import PrescriptionsPage from "./pages/PrescriptionsPage";
 import ProfilePage from "./pages/ProfilePage";
 import TimelinePage from "./pages/TimelinePage";
 import { api, NOTIFICATIONS_UPDATED_EVENT, session } from "./services/api";
 
-type IconName = "home" | "doctors" | "appointments" | "family" | "timeline" | "prescriptions" | "notifications" | "profile" | "account";
+type IconName = "home" | "doctors" | "appointments" | "family" | "timeline" | "prescriptions" | "messages" | "notifications" | "profile" | "account";
 
 function Icon({ name }: { name: IconName }) {
   const common = {
@@ -38,6 +39,8 @@ function Icon({ name }: { name: IconName }) {
       return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="M6 3.5h9l4 4V20a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z" /><path d="M14.5 3.5v5h5m-8 3v6m-3-3h6" /></svg>;
     case "notifications":
       return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Zm-8 12h4" /></svg>;
+    case "messages":
+      return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="M20.5 11.5a8.5 8.5 0 0 1-8.8 8.5 9 9 0 0 1-3.8-.9L3 20l1.1-4.2a8.2 8.2 0 0 1-1-4.3A8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 8.5 8.5Z" /><path d="M8 11.5h8m-8 3h5" /></svg>;
     case "profile":
       return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><circle cx="12" cy="8" r="3.5" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>;
     case "account":
@@ -61,6 +64,37 @@ function Layout() {
   const [notificationCountError, setNotificationCountError] = useState(false);
 
   useEffect(() => session.subscribe(() => setLoggedIn(session.isLoggedIn())), []);
+
+  useEffect(() => {
+    if (!loggedIn) return;
+    let active = true;
+    const controller = new AbortController();
+    const connect = async () => {
+      while (active) {
+        try {
+          await api.subscribeEvents(controller.signal, (event) => {
+            if (event.type === "notification") {
+              window.dispatchEvent(new Event(NOTIFICATIONS_UPDATED_EVENT));
+              const notification = event.data as { id?: string; title?: string; body?: string | null };
+              if ("Notification" in window && Notification.permission === "granted" && notification.title) {
+                new Notification(notification.title, { body: notification.body ?? "" });
+                navigator.vibrate?.([140, 70, 140]);
+              }
+            }
+            if (event.type === "message") {
+              window.dispatchEvent(new CustomEvent("salomat:message", { detail: event.data }));
+            }
+          });
+        } catch (error) {
+          if (!active || controller.signal.aborted || !session.isLoggedIn()) return;
+          console.error("Live updates disconnected; retrying.", error);
+        }
+        if (active) await new Promise((resolve) => window.setTimeout(resolve, 1800));
+      }
+    };
+    void connect();
+    return () => { active = false; controller.abort(); };
+  }, [loggedIn]);
 
   useEffect(() => {
     if (!loggedIn) {
@@ -98,6 +132,7 @@ function Layout() {
     { to: "/doctors", label: t("navDoctors"), icon: "doctors" as const },
     ...(loggedIn ? [
       { to: "/appointments", label: t("navAppointments"), icon: "appointments" as const },
+      { to: "/messages", label: t("navMessages"), icon: "messages" as const },
       { to: "/family", label: t("navFamily"), icon: "family" as const },
       { to: "/timeline", label: t("navTimeline"), icon: "timeline" as const },
       { to: "/prescriptions", label: t("navPrescriptions"), icon: "prescriptions" as const },
@@ -171,6 +206,7 @@ function Layout() {
           <Route path="/doctors/:id" element={<DoctorPage />} />
           <Route path="/login" element={loggedIn ? <Navigate to="/" replace /> : <AuthPage />} />
           <Route path="/appointments" element={<Private><AppointmentsPage /></Private>} />
+          <Route path="/messages" element={<Private><MessagesPage /></Private>} />
           <Route path="/prescriptions" element={<Private><PrescriptionsPage /></Private>} />
           <Route path="/profile" element={<Private><ProfilePage /></Private>} />
           <Route path="/timeline" element={<Private><TimelinePage /></Private>} />

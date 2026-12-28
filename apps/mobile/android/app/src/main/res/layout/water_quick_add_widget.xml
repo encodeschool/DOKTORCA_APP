@@ -1,0 +1,63 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/water_quick_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/step_count_widget_background"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/water_quick_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Hydration"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/water_quick_value"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="0 / 2,000 ml"
+        android:textColor="#D6E8D8"
+        android:textSize="13sp" />
+
+    <ProgressBar
+        android:id="@+id/water_quick_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="7dp"
+        android:layout_marginTop="8dp"
+        android:indeterminate="false"
+        android:max="2000"
+        android:progress="0"
+        android:progressBackgroundTint="#657E74"
+        android:progressTint="#92D8E9" />
+
+    <TextView
+        android:id="@+id/water_quick_button"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/water_quick_add_button"
+        android:gravity="center"
+        android:text="+250 ml water"
+        android:textColor="#123C35"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/water_quick_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Tap to log a glass of water"
+        android:textColor="#D6E8D8"
+        android:textSize="11sp" />
+
+</LinearLayout>

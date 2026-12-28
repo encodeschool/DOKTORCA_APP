@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
+import '../../core/mobile_push_notifications.dart';
 import '../../core/session.dart';
 import '../../localization/strings.dart';
 import '../../widgets/async_view.dart';
@@ -390,6 +391,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     leading: const Icon(Icons.logout),
                     title: Text(Strings.t('logout')),
                     onTap: () async {
+                      await MobilePushNotifications.instance.unregister();
                       await Session.clear();
                       widget.onSignedOut();
                     },

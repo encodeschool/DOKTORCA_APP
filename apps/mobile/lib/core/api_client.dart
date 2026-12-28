@@ -45,6 +45,71 @@ class ApiClient {
   Future<dynamic> geocode(String query) =>
       get('/maps/geocode', query: {'q': query});
 
+  Future<http.StreamedResponse> openEvents() async {
+    final request = http.Request(
+      'GET',
+      Uri.parse('${AppConfig.apiUrl}/events'),
+    )..headers['Accept'] = 'text/event-stream';
+    final token = await Session.accessToken();
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    try {
+      return await _client.send(request).timeout(const Duration(seconds: 20));
+    } catch (_) {
+      throw ApiException('Live updates are temporarily unavailable.');
+    }
+  }
+
+  Future<dynamic> sendMessageMedia(
+    String recipientId,
+    String body,
+    String filename,
+    List<int> bytes,
+    String contentType,
+  ) async {
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('${AppConfig.apiUrl}/messages/media'),
+    );
+    request.fields['recipientId'] = recipientId;
+    if (body.trim().isNotEmpty) request.fields['body'] = body.trim();
+    final token = await Session.accessToken();
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    request.files.add(http.MultipartFile.fromBytes(
+      'file',
+      bytes,
+      filename: filename,
+      contentType: _mediaType(contentType),
+    ));
+    final response = await http.Response.fromStream(await request.send());
+    if (response.statusCode == 401 && await _refresh()) {
+      return sendMessageMedia(recipientId, body, filename, bytes, contentType);
+    }
+    if (response.statusCode >= 400) throw ApiException(_errorMessage(response));
+    return jsonDecode(utf8.decode(response.bodyBytes));
+  }
+
+  Future<List<int>> messageMedia(String messageId) async {
+    final request = http.Request(
+      'GET',
+      Uri.parse('${AppConfig.apiUrl}/messages/$messageId/media'),
+    );
+    final token = await Session.accessToken();
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    final response = await http.Response.fromStream(await _client.send(request));
+    if (response.statusCode == 401 && await _refresh()) return messageMedia(messageId);
+    if (response.statusCode >= 400) throw ApiException(_errorMessage(response));
+    return response.bodyBytes;
+  }
+
+  Future<void> registerPushDevice(String token, String platform) async {
+    await post('/notifications/devices', body: {'token': token, 'platform': platform});
+  }
+
+  Future<void> removePushDevice(String token, String platform) async {
+    await _send('DELETE', '/notifications/devices',
+        body: {'token': token, 'platform': platform});
+  }
+
   // ---- Authentication -------------------------------------------------------
   Future<void> login(String email, String password) async {
     final data = await _send('POST', '/auth/login',

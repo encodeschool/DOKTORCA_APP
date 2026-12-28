@@ -1,0 +1,8 @@
+<resources>
+    <string name="daily_wellness_widget_label">Kunlik faollik</string>
+    <string name="daily_wellness_widget_description">Kunlik qadam va suv</string>
+    <string name="health_vitals_widget_label">Salomatlik ölçovlari</string>
+    <string name="health_vitals_widget_description">So‘nggi ölçovlar va bilaguzuk holati</string>
+    <string name="water_quick_add_widget_label">Suvni tez qo‘shish</string>
+    <string name="water_quick_add_widget_description">250 ml suvni qayd eting va kunlik miqdorni kuzating</string>
+</resources>

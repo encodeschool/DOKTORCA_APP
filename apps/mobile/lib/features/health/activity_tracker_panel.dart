@@ -238,6 +238,7 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
         .map((day) => day.averagePulse!)
         .toList();
     final colors = theme.colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -291,12 +292,29 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          _formatSteps(snapshot.todaySteps),
-                          style: theme.textTheme.displaySmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -1.5,
+                        AnimatedSwitcher(
+                          duration: reduceMotion
+                              ? Duration.zero
+                              : const Duration(milliseconds: 220),
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: const Offset(0, 0.12),
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          ),
+                          child: Text(
+                            _formatSteps(snapshot.todaySteps),
+                            key: ValueKey(snapshot.todaySteps),
+                            style: theme.textTheme.displaySmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -1.5,
+                            ),
                           ),
                         ),
                         Text(
@@ -309,44 +327,44 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
                       ],
                     ),
                   ),
-                  SizedBox(
-                    width: 82,
-                    height: 82,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        SizedBox.expand(
-                          child: CircularProgressIndicator(
-                            value: math.min(1, progress),
-                            strokeWidth: 8,
-                            backgroundColor: Colors.white24,
-                            color: const Color(0xFFD8E991),
-                            strokeCap: StrokeCap.round,
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(
+                      begin: 0,
+                      end: math.min(1, progress),
+                    ),
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 650),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, animatedProgress, _) => SizedBox(
+                      width: 82,
+                      height: 82,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox.expand(
+                            child: CircularProgressIndicator(
+                              value: animatedProgress,
+                              strokeWidth: 8,
+                              backgroundColor: Colors.white24,
+                              color: const Color(0xFFD8E991),
+                              strokeCap: StrokeCap.round,
+                            ),
                           ),
-                        ),
-                        Text(
-                          '${(math.min(1, progress) * 100).round()}%',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
+                          Text(
+                            '${(animatedProgress * 100).round()}%',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 15),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  value: math.min(1, progress),
-                  minHeight: 7,
-                  backgroundColor: Colors.white24,
-                  color: const Color(0xFFD8E991),
-                ),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Text(
                 snapshot.todaySteps >= goal
                     ? Strings.t('activityGoalReached')
@@ -398,6 +416,7 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
                         Expanded(
                           child: _DayStepBar(
                             day: day,
+                            reduceMotion: reduceMotion,
                             maximum: math.max(
                               goal.toDouble(),
                               snapshot.days
@@ -578,10 +597,15 @@ class _ActivityTrackerPanelState extends State<ActivityTrackerPanel>
 }
 
 class _DayStepBar extends StatelessWidget {
-  const _DayStepBar({required this.day, required this.maximum});
+  const _DayStepBar({
+    required this.day,
+    required this.maximum,
+    required this.reduceMotion,
+  });
 
   final ActivityDay day;
   final double maximum;
+  final bool reduceMotion;
 
   @override
   Widget build(BuildContext context) {
@@ -604,14 +628,21 @@ class _DayStepBar extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Container(
-              height: barHeight,
-              width: 16,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(
-                  alpha: _isToday(day.date) ? 1 : 0.48,
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: barHeight),
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 450),
+              curve: Curves.easeOutCubic,
+              builder: (context, animatedHeight, _) => Container(
+                height: animatedHeight,
+                width: 16,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(
+                    alpha: _isToday(day.date) ? 1 : 0.48,
+                  ),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                borderRadius: BorderRadius.circular(8),
               ),
             ),
             const SizedBox(height: 5),

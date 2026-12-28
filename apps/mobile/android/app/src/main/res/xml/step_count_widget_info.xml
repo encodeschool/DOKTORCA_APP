@@ -1,7 +1,10 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="190dp"
-    android:minHeight="112dp"
+    android:minHeight="190dp"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/step_count_widget"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen" />
+    android:initialKeyguardLayout="@layout/step_count_widget_lock"
+    android:widgetCategory="home_screen|keyguard"
+    android:label="@string/daily_wellness_widget_label"
+    android:description="@string/daily_wellness_widget_description" />

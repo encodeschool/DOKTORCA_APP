@@ -80,6 +80,41 @@ function Shell() {
     };
   }, [loggedIn]);
 
+  useEffect(() => {
+    if (!loggedIn) return;
+    let active = true;
+    const controller = new AbortController();
+    const connect = async () => {
+      while (active) {
+        try {
+          await api.subscribeEvents(controller.signal, (event) => {
+            if (event.type === "notification") {
+              window.dispatchEvent(new Event(NOTIFICATIONS_UPDATED_EVENT));
+              const notification = event.data as { title?: string; body?: string | null };
+              if ("Notification" in window && Notification.permission === "granted" && notification.title) {
+                new Notification(notification.title, { body: notification.body ?? "" });
+                navigator.vibrate?.([140, 70, 140]);
+              }
+            }
+            if (event.type === "message") {
+              window.dispatchEvent(new CustomEvent("salomat:message", { detail: event.data }));
+            }
+          });
+        } catch (error) {
+          if (!active || controller.signal.aborted) return;
+          if (!session.isLoggedIn()) {
+            navigate("/login", { replace: true });
+            return;
+          }
+          console.error("Live updates disconnected; retrying.", error);
+        }
+        if (active) await new Promise((resolve) => window.setTimeout(resolve, 1800));
+      }
+    };
+    void connect();
+    return () => { active = false; controller.abort(); };
+  }, [loggedIn, navigate]);
+
   if (!loggedIn) return <Navigate to="/login" replace />;
   const navItems: { to: string; label: string; icon: IconName }[] = [
     ...(isAdmin ? [

@@ -1,9 +1,27 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
 import '../../core/api_client.dart';
+import '../../core/config.dart';
+import '../../core/realtime_events.dart';
+import '../../core/session.dart';
 import '../../localization/strings.dart';
 
-/// Secure chat with a doctor. Refreshes every 5 seconds (WebSocket push can replace this later).
+const _maxMediaBytes = 10 * 1024 * 1024;
+const _mediaExtensions = [
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+  'gif',
+  'mp4',
+  'webm',
+  'mov',
+];
+
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.peerId, required this.peerName});
   final String peerId;
@@ -15,92 +33,515 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _api = ApiClient.instance;
   final _text = TextEditingController();
-  List<dynamic> _messages = [];
-  Timer? _timer;
+  final _scroll = ScrollController();
+  List<Map<String, dynamic>> _messages = [];
+  final Map<String, Uint8List> _images = {};
+  StreamSubscription<RealtimeEvent>? _events;
+  PlatformFile? _attachment;
+  String? _attachmentType;
   String? _error;
+  bool _sending = false;
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _refresh();
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
+    _load();
+    _events = RealtimeEvents.instance.stream.listen((event) {
+      if (event.type != 'message' || event.data is! Map) return;
+      final message = event.data as Map;
+      if (message['senderId'] == widget.peerId ||
+          message['recipientId'] == widget.peerId) {
+        _load();
+      }
+    });
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    final events = _events;
+    if (events != null) unawaited(events.cancel());
+    _text.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  Future<void> _refresh() async {
+  Future<void> _load() async {
     try {
-      final list = await _api.get('/messages/with/${widget.peerId}') as List;
-      if (mounted)
+      final result = await _api.get('/messages/with/${widget.peerId}') as List;
+      final messages = result.cast<Map<String, dynamic>>();
+      if (!mounted) return;
+      setState(() {
+        _messages = messages;
+        _loading = false;
+        _error = null;
+      });
+      for (final message in messages) {
+        final id = message['id']?.toString();
+        if (id != null &&
+            message['mediaType']?.toString().startsWith('image/') == true &&
+            !_images.containsKey(id)) {
+          unawaited(_loadImage(id));
+        }
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) {
+          _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        }
+      });
+    } on ApiException catch (error) {
+      if (mounted) {
         setState(() {
-          _messages = list;
-          _error = null;
+          _error = error.message;
+          _loading = false;
         });
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      }
     }
   }
 
-  Future<void> _send() async {
-    if (_text.text.trim().isEmpty) return;
-    final body = _text.text;
-    _text.clear();
+  Future<void> _loadImage(String id) async {
     try {
-      await _api.post('/messages',
-          body: {'recipientId': widget.peerId, 'body': body});
-      await _refresh();
-    } on ApiException catch (e) {
-      setState(() => _error = e.message);
+      final bytes = await _api.messageMedia(id);
+      if (mounted) setState(() => _images[id] = Uint8List.fromList(bytes));
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    }
+  }
+
+  Future<void> _pickMedia() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: _mediaExtensions,
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
+      if (!mounted) return;
+      final selected = result.files.single;
+      if (selected.size > _maxMediaBytes) {
+        setState(() => _error = Strings.t('attachmentTooLarge'));
+        return;
+      }
+      final contentType = _contentType(selected);
+      if (contentType == null) {
+        setState(() => _error = Strings.t('attachmentLoadFailed'));
+        return;
+      }
+      setState(() {
+        _attachment = selected;
+        _attachmentType = contentType;
+        _error = null;
+      });
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(() => _error = error.message ?? Strings.t('attachmentLoadFailed'));
+      }
+    }
+  }
+
+  String? _contentType(PlatformFile file) {
+    final extension = file.extension?.toLowerCase();
+    const types = {
+      'jpg': 'image/jpeg',
+      'jpeg': 'image/jpeg',
+      'png': 'image/png',
+      'webp': 'image/webp',
+      'gif': 'image/gif',
+      'mp4': 'video/mp4',
+      'webm': 'video/webm',
+      'mov': 'video/quicktime',
+    };
+    return types[extension];
+  }
+
+  Future<void> _send() async {
+    final body = _text.text.trim();
+    final attachment = _attachment;
+    if (_sending || (body.isEmpty && attachment == null)) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      if (attachment != null) {
+        final bytes = attachment.bytes ??
+            (attachment.path == null
+                ? null
+                : await File(attachment.path!).readAsBytes());
+        if (bytes == null || _attachmentType == null) {
+          throw ApiException(Strings.t('attachmentLoadFailed'));
+        }
+        await _api.sendMessageMedia(
+          widget.peerId,
+          body,
+          attachment.name,
+          bytes,
+          _attachmentType!,
+        );
+      } else {
+        await _api.post('/messages', body: {
+          'recipientId': widget.peerId,
+          'body': body,
+        });
+      }
+      _text.clear();
+      if (mounted) {
+        setState(() {
+          _attachment = null;
+          _attachmentType = null;
+        });
+      }
+      await _load();
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } on FileSystemException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.peerName)),
-      body: Column(children: [
-        if (_error != null)
-          Padding(padding: const EdgeInsets.all(8), child: Text(_error!)),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: _messages.length,
-            itemBuilder: (_, i) {
-              final m = _messages[i];
-              final mine = m['recipientId'] == widget.peerId;
-              return Align(
-                alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                child: Card(
-                  color: mine
-                      ? Theme.of(context).colorScheme.primaryContainer
-                      : null,
-                  child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(m['body'])),
+      appBar: AppBar(
+        titleSpacing: 8,
+        title: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: colors.primaryContainer,
+              child: Text(widget.peerName.trim().isEmpty
+                  ? '?'
+                  : widget.peerName.trim()[0].toUpperCase()),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.peerName, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    Strings.t('secureCareChat'),
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          if (_error != null)
+            MaterialBanner(
+              content: Text(_error!),
+              actions: [
+                TextButton(
+                  onPressed: () => setState(() => _error = null),
+                  child: Text(Strings.t('close')),
                 ),
-              );
-            },
+              ],
+            ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _messages.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.forum_outlined,
+                                  size: 38, color: colors.primary),
+                              const SizedBox(height: 12),
+                              Text(
+                                Strings.t('startConversation'),
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodyLarge,
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : ListView.builder(
+                        controller: _scroll,
+                        padding: const EdgeInsets.fromLTRB(14, 16, 14, 20),
+                        itemCount: _messages.length,
+                        itemBuilder: (_, index) =>
+                            _messageBubble(_messages[index], colors),
+                      ),
+          ),
+          _composer(colors),
+        ],
+      ),
+    );
+  }
+
+  Widget _messageBubble(Map<String, dynamic> message, ColorScheme colors) {
+    final mine = message['recipientId'] == widget.peerId;
+    final id = message['id']?.toString() ?? '';
+    final mediaType = message['mediaType']?.toString() ?? '';
+    final body = message['body']?.toString() ?? '';
+    final sentAt = DateTime.tryParse(message['sentAt']?.toString() ?? '');
+    final background = mine ? colors.primary : colors.surfaceContainerHigh;
+    final foreground = mine ? colors.onPrimary : colors.onSurface;
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * .78,
+        ),
+        margin: const EdgeInsets.only(bottom: 9),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 7),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(16),
+            topRight: const Radius.circular(16),
+            bottomLeft: Radius.circular(mine ? 16 : 4),
+            bottomRight: Radius.circular(mine ? 4 : 16),
           ),
         ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(children: [
-              Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (mediaType.startsWith('image/'))
+              if (_images[id] != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.memory(
+                    _images[id]!,
+                    width: 250,
+                    fit: BoxFit.cover,
+                  ),
+                )
+              else
+                const SizedBox(
+                  width: 220,
+                  height: 130,
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+            if (mediaType.startsWith('video/'))
+              _VideoAttachment(messageId: id, colors: colors),
+            if (body.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(body, style: TextStyle(color: foreground)),
+              ),
+            if (message['mediaName'] != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  message['mediaName'].toString(),
+                  style: TextStyle(
+                    color: foreground.withValues(alpha: .75),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            if (sentAt != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  TimeOfDay.fromDateTime(sentAt).format(context),
+                  style: TextStyle(
+                    color: foreground.withValues(alpha: .7),
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _composer(ColorScheme colors) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_attachment != null)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.attach_file, size: 18),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(_attachment!.name,
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => setState(() {
+                        _attachment = null;
+                        _attachmentType = null;
+                      }),
+                      icon: const Icon(Icons.close, size: 18),
+                      tooltip: Strings.t('removeAttachment'),
+                    ),
+                  ],
+                ),
+              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                IconButton(
+                  onPressed: _sending ? null : _pickMedia,
+                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  tooltip: Strings.t('attachPhotoVideo'),
+                ),
+                Expanded(
                   child: TextField(
-                      controller: _text,
-                      onSubmitted: (_) => _send(),
-                      decoration:
-                          InputDecoration(hintText: Strings.t('message')))),
-              IconButton(onPressed: _send, icon: const Icon(Icons.send)),
-            ]),
-          ),
+                    controller: _text,
+                    minLines: 1,
+                    maxLines: 5,
+                    maxLength: 2000,
+                    textInputAction: TextInputAction.newline,
+                    decoration: InputDecoration(
+                      hintText: Strings.t('writeMessage'),
+                      counterText: '',
+                      filled: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 15, vertical: 12),
+                    ),
+                    onSubmitted: (_) => _send(),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                IconButton.filled(
+                  onPressed: _sending ? null : _send,
+                  icon: _sending
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.arrow_upward),
+                  tooltip: Strings.t('send'),
+                ),
+              ],
+            ),
+          ],
         ),
-      ]),
+      ),
+    );
+  }
+}
+
+class _VideoAttachment extends StatefulWidget {
+  const _VideoAttachment({required this.messageId, required this.colors});
+  final String messageId;
+  final ColorScheme colors;
+  @override
+  State<_VideoAttachment> createState() => _VideoAttachmentState();
+}
+
+class _VideoAttachmentState extends State<_VideoAttachment> {
+  VideoPlayerController? _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    try {
+      await ApiClient.instance.get('/users/me');
+      final token = await Session.accessToken();
+      final controller = VideoPlayerController.networkUrl(
+        Uri.parse('${AppConfig.apiUrl}/messages/${widget.messageId}/media'),
+        httpHeaders: token == null ? {} : {'Authorization': 'Bearer $token'},
+      );
+      try {
+        await controller.initialize();
+      } on PlatformException {
+        await controller.dispose();
+        rethrow;
+      }
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _controller = controller);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (_error != null) {
+      return SizedBox(
+        width: 220,
+        height: 120,
+        child: Center(child: Text(_error!, textAlign: TextAlign.center)),
+      );
+    }
+    if (controller == null || !controller.value.isInitialized) {
+      return const SizedBox(
+        width: 220,
+        height: 120,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    return SizedBox(
+      width: 250,
+      child: Column(
+        children: [
+          AspectRatio(
+            aspectRatio: controller.value.aspectRatio,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: VideoPlayer(controller),
+            ),
+          ),
+          IconButton(
+            onPressed: () async {
+              if (controller.value.isPlaying) {
+                await controller.pause();
+              } else {
+                await controller.play();
+              }
+              if (mounted) setState(() {});
+            },
+            icon: Icon(controller.value.isPlaying
+                ? Icons.pause_circle
+                : Icons.play_circle),
+            color: widget.colors.primary,
+            tooltip: Strings.t('playVideo'),
+          ),
+        ],
+      ),
     );
   }
 }

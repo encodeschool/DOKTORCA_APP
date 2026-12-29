@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/api_client.dart';
 import '../../core/config.dart';
 import '../../core/route_service.dart';
 import '../../core/theme.dart';
 import '../../localization/strings.dart';
 import '../../widgets/glass_surface.dart';
+import '../../widgets/route_planner_card.dart';
 import 'doctor.dart';
 import 'doctor_card.dart';
 import 'doctor_detail_screen.dart';
@@ -84,6 +86,10 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
   _LocationIssue? _locationIssue;
   LatLng? _userLocation;
   List<LatLng> _route = const [];
+  RoutePlan? _routePlan;
+  LatLng? _routeOrigin;
+  _MapItem? _routeTarget;
+  TravelMode _travelMode = TravelMode.car;
   _MapItem? _routingItem;
   Future<List<_MapItem>>? _future;
   bool _mapReady = false;
@@ -214,6 +220,9 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
       _movedTo = null;
       _selectedItem = null;
       _route = const [];
+      _routePlan = null;
+      _routeOrigin = null;
+      _routeTarget = null;
       _load();
     });
     _moveCamera(center);
@@ -398,12 +407,21 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
       _type = type;
       _selectedItem = null;
       _route = const [];
+      _routePlan = null;
+      _routeOrigin = null;
+      _routeTarget = null;
       _load();
     });
   }
 
   void _selectItem(_MapItem item) {
-    setState(() => _selectedItem = item);
+    setState(() {
+      _selectedItem = item;
+      _route = const [];
+      _routePlan = null;
+      _routeOrigin = null;
+      _routeTarget = null;
+    });
     _moveCamera(LatLng(item.lat, item.lon), zoom: 14);
     if (_sheetController.isAttached) {
       _sheetController.animateTo(
@@ -429,38 +447,80 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
     );
   }
 
-  Future<void> _routeTo(_MapItem item) async {
+  Future<void> _routeTo(
+    _MapItem item, {
+    TravelMode mode = TravelMode.car,
+  }) async {
     if (_routingItem != null) return;
     setState(() {
       _routingItem = item;
       _route = const [];
+      _routePlan = null;
+      _routeOrigin = _userLocation;
+      _routeTarget = item;
+      _travelMode = mode;
+      _selectedItem = item;
     });
     try {
-      if (_userLocation == null) await _locate();
+      if (_userLocation == null && mode != TravelMode.transit) {
+        await _locate();
+      }
       final origin = _userLocation;
       if (origin == null) {
-        _showMessage(Strings.t('routeLocationUnavailable'));
+        if (mode != TravelMode.transit) {
+          _showMessage(Strings.t('routeLocationUnavailable'));
+          return;
+        }
+        if (mounted) {
+          setState(() {
+            _route = const [];
+            _routePlan = null;
+            _routeOrigin = null;
+            _selectedItem = item;
+          });
+        }
         return;
       }
-      final route = await RouteService.shortestRoute(
+      final route = await RouteService.route(
         origin,
         LatLng(item.lat, item.lon),
+        mode: mode,
       );
       if (!mounted) return;
       setState(() {
-        _route = route;
+        _route = route?.points ?? const [];
+        _routePlan = route;
+        _routeOrigin = origin;
         _selectedItem = item;
       });
-      _mapController.fitCamera(
-        CameraFit.bounds(
-          bounds: LatLngBounds.fromPoints(route),
-          padding: const EdgeInsets.all(48),
-        ),
-      );
+      if (route != null) {
+        _mapController.fitCamera(
+          CameraFit.bounds(
+            bounds: LatLngBounds.fromPoints(route.points),
+            padding: const EdgeInsets.all(48),
+          ),
+        );
+      }
     } on Exception catch (error) {
       if (mounted) _showMessage('${Strings.t('routeFailed')} $error');
     } finally {
       if (mounted) setState(() => _routingItem = null);
+    }
+  }
+
+  Future<void> _startNavigation(_MapItem item) async {
+    try {
+      final opened = await launchUrl(
+        RouteService.navigationUri(
+          _routeOrigin ?? _userLocation,
+          LatLng(item.lat, item.lon),
+          _travelMode,
+        ),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) _showMessage(Strings.t('mapOpenFailed'));
+    } on Exception catch (error) {
+      if (mounted) _showMessage('${Strings.t('mapOpenFailed')} $error');
     }
   }
 
@@ -887,6 +947,8 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
             SliverToBoxAdapter(child: _specializationFilters()),
           if (_selectedItem != null)
             SliverToBoxAdapter(child: _selectedItemCard(_selectedItem!)),
+          if (_routeTarget != null)
+            SliverToBoxAdapter(child: _routePlannerCard(_routeTarget!)),
           _resultsSliver(),
           const SliverToBoxAdapter(child: SizedBox(height: 22)),
         ],
@@ -1089,6 +1151,17 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
           onRoute: () => _routeTo(item),
           routeLoading: _isRouting(item),
           routeDisabled: _routingItem != null || _locating),
+    );
+  }
+
+  Widget _routePlannerCard(_MapItem item) {
+    return RoutePlannerCard(
+      destinationName: item.title,
+      mode: _travelMode,
+      route: _routePlan,
+      loading: _isRouting(item),
+      onModeChanged: (mode) => _routeTo(item, mode: mode),
+      onStart: () => _startNavigation(item),
     );
   }
 

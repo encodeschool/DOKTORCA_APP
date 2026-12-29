@@ -10,6 +10,7 @@ import '../../core/api_client.dart';
 import '../../core/route_service.dart';
 import '../../localization/strings.dart';
 import '../../widgets/glass_surface.dart';
+import '../../widgets/route_planner_card.dart';
 
 class PharmacyOffersSheet extends StatefulWidget {
   const PharmacyOffersSheet({super.key, required this.medicine});
@@ -26,6 +27,11 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
   List<_PharmacyOffer> _offers = const [];
   Position? _position;
   List<LatLng> _route = const [];
+  RoutePlan? _routePlan;
+  LatLng? _routeOrigin;
+  LatLng? _routeDestination;
+  _PharmacyOffer? _routeTarget;
+  TravelMode _travelMode = TravelMode.car;
   String? _routingOfferKey;
   String? _error;
   String? _locationMessage;
@@ -73,6 +79,10 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
       _error = null;
       _locationMessage = null;
       _route = const [];
+      _routePlan = null;
+      _routeOrigin = null;
+      _routeDestination = null;
+      _routeTarget = null;
       _mapReady = false;
     });
     try {
@@ -90,8 +100,8 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
       if (!mounted) return;
 
       final offers = response
-          .map((value) => _PharmacyOffer.fromJson(
-              Map<String, dynamic>.from(value as Map)))
+          .map((value) =>
+              _PharmacyOffer.fromJson(Map<String, dynamic>.from(value as Map)))
           .toList();
       setState(() {
         _offers = _withDistances(offers, position);
@@ -115,27 +125,28 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
             final longitude = (first['longitude'] as num?)?.toDouble();
             if (latitude != null && longitude != null) {
               setState(() {
-                _offers = _offers.map((item) =>
-                    item.sourceProductId == offer.sourceProductId &&
-                            item.pharmacyName == offer.pharmacyName
-                        ? item.withLocation(
-                            latitude,
-                            longitude,
-                            position == null
-                                ? null
-                                : _distanceKm(
-                                    position.latitude,
-                                    position.longitude,
-                                    latitude,
-                                    longitude))
-                        : item).toList();
+                _offers = _offers
+                    .map((item) =>
+                        item.sourceProductId == offer.sourceProductId &&
+                                item.pharmacyName == offer.pharmacyName
+                            ? item.withLocation(
+                                latitude,
+                                longitude,
+                                position == null
+                                    ? null
+                                    : _distanceKm(
+                                        position.latitude,
+                                        position.longitude,
+                                        latitude,
+                                        longitude))
+                            : item)
+                    .toList();
               });
             }
           }
         } on ApiException {
           if (mounted) {
-            setState(() => _locationMessage =
-                Strings.t('pharmacyMapPartial'));
+            setState(() => _locationMessage = Strings.t('pharmacyMapPartial'));
           }
         }
       }
@@ -165,6 +176,10 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
       _sortNearest = position != null;
       _offers = _withDistances(_offers, position);
       _route = const [];
+      _routePlan = null;
+      _routeOrigin = null;
+      _routeDestination = null;
+      _routeTarget = null;
       _locating = false;
     });
   }
@@ -177,8 +192,8 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
       return offer.withLocation(
         offer.latitude!,
         offer.longitude!,
-        _distanceKm(position.latitude, position.longitude,
-            offer.latitude!, offer.longitude!),
+        _distanceKm(position.latitude, position.longitude, offer.latitude!,
+            offer.longitude!),
       );
     }).toList();
   }
@@ -222,14 +237,13 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
 
   _PharmacyOffer? get _closest {
     if (_position == null) return null;
-    final located = _offers.where(
-        (offer) => !offer.isReferencePrice && offer.distanceKm != null);
+    final located = _offers
+        .where((offer) => !offer.isReferencePrice && offer.distanceKm != null);
     if (located.isEmpty) return null;
     return located.reduce((a, b) => a.distanceKm! <= b.distanceKm! ? a : b);
   }
 
-  Future<void> _openDirections(
-      _PharmacyOffer offer, bool yandex) async {
+  Future<void> _openDirections(_PharmacyOffer offer, bool yandex) async {
     final destination = offer.latitude != null && offer.longitude != null
         ? '${offer.latitude},${offer.longitude}'
         : _destination(offer);
@@ -261,23 +275,32 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
   String _offerKey(_PharmacyOffer offer) =>
       '${offer.sourceProductId}-${offer.pharmacyName}';
 
-  Future<void> _routeToOffer(_PharmacyOffer offer) async {
+  Future<void> _routeToOffer(
+    _PharmacyOffer offer, {
+    TravelMode mode = TravelMode.car,
+  }) async {
     if (_routingOfferKey != null) return;
+    final isCurrentTarget = _routeTarget != null &&
+        _routeDestination != null &&
+        _offerKey(_routeTarget!) == _offerKey(offer);
     setState(() {
       _routingOfferKey = _offerKey(offer);
       _route = const [];
+      _routePlan = null;
+      if (!isCurrentTarget) {
+        _routeOrigin = null;
+        _routeDestination = null;
+        _routeTarget = null;
+      }
+      _travelMode = mode;
     });
 
     Position? position = _position;
     try {
-      position ??= await _getPosition();
-      if (position == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(Strings.t('routeLocationUnavailable'))),
-          );
-        }
-        return;
+      if (position == null &&
+          mode != TravelMode.transit &&
+          _locationMessage == null) {
+        position = await _getPosition();
       }
 
       var destination = offer.latitude != null && offer.longitude != null
@@ -292,16 +315,20 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
           final longitude = (first['longitude'] as num?)?.toDouble();
           if (latitude != null && longitude != null) {
             destination = LatLng(latitude, longitude);
+            final locatedOffer = offer.withLocation(
+              latitude,
+              longitude,
+              position == null
+                  ? null
+                  : _distanceKm(position.latitude, position.longitude, latitude,
+                      longitude),
+            );
             setState(() {
-              _position = position;
+              if (position != null) _position = position;
+              _routeTarget = locatedOffer;
               _offers = _offers
-                  .map((item) => _offerKey(item) == _offerKey(offer)
-                      ? item.withLocation(
-                          latitude,
-                          longitude,
-                          _distanceKm(position!.latitude, position.longitude,
-                              latitude, longitude))
-                      : item)
+                  .map((item) =>
+                      _offerKey(item) == _offerKey(offer) ? locatedOffer : item)
                   .toList();
             });
           }
@@ -311,22 +338,35 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
         throw const FormatException('Could not locate this pharmacy.');
       }
 
-      final path = await RouteService.shortestRoute(
-        LatLng(position.latitude, position.longitude),
-        destination,
-      );
+      final origin = position == null
+          ? null
+          : LatLng(position.latitude, position.longitude);
       if (!mounted) return;
       setState(() {
-        _position = position;
-        _route = path;
+        if (position != null) _position = position;
+        _routeOrigin = origin;
+        _routeDestination = destination;
+        _routeTarget ??= offer;
       });
-      if (_mapReady) {
-        _mapController.fitCamera(
-          CameraFit.bounds(
-            bounds: LatLngBounds.fromPoints(path),
-            padding: const EdgeInsets.all(36),
-          ),
+      if (origin != null) {
+        final plan = await RouteService.route(
+          origin,
+          destination,
+          mode: mode,
         );
+        if (!mounted) return;
+        setState(() {
+          _routePlan = plan;
+          _route = plan?.points ?? const [];
+        });
+        if (_mapReady && plan != null) {
+          _mapController.fitCamera(
+            CameraFit.bounds(
+              bounds: LatLngBounds.fromPoints(plan.points),
+              padding: const EdgeInsets.all(36),
+            ),
+          );
+        }
       }
     } on Exception {
       if (mounted) {
@@ -339,13 +379,36 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
     }
   }
 
+  Future<void> _startRoute() async {
+    final destination = _routeDestination;
+    if (destination == null) return;
+    final uri = RouteService.navigationUri(
+      _routeOrigin,
+      destination,
+      _travelMode,
+    );
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+          mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(Strings.t('mapOpenFailed'))),
+        );
+      }
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(Strings.t('mapOpenFailed'))),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final offers = _sortedOffers
-        .where((offer) => !offer.isReferencePrice)
-        .toList();
+    final offers =
+        _sortedOffers.where((offer) => !offer.isReferencePrice).toList();
     final referencePrices = _offers
         .where((offer) => offer.isReferencePrice)
         .toList()
@@ -398,14 +461,13 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
               ),
               const SizedBox(height: 6),
               Text(Strings.t('pharmacyAvailabilityNote'),
-                  style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant)),
+                  style:
+                      text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
               if (_locationMessage != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(_locationMessage!,
-                      style: text.bodySmall
-                          ?.copyWith(color: scheme.error)),
+                      style: text.bodySmall?.copyWith(color: scheme.error)),
                 ),
               if (offers.isNotEmpty)
                 Wrap(
@@ -473,7 +535,8 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
                                       ),
                                       const SizedBox(height: 8),
                                       Text(
-                                        Strings.t('pharmacyCatalogCoverageNote'),
+                                        Strings.t(
+                                            'pharmacyCatalogCoverageNote'),
                                         textAlign: TextAlign.center,
                                         style: text.bodySmall?.copyWith(
                                             color: scheme.onSurfaceVariant),
@@ -627,6 +690,23 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
                                         ],
                                       ),
                                     ),
+                                  if (_routeTarget != null &&
+                                      _routeDestination != null) ...[
+                                    const SizedBox(height: 10),
+                                    RoutePlannerCard(
+                                      destinationName:
+                                          _routeTarget!.pharmacyName,
+                                      mode: _travelMode,
+                                      route: _routePlan,
+                                      loading: _routingOfferKey ==
+                                          _offerKey(_routeTarget!),
+                                      onModeChanged: (mode) => _routeToOffer(
+                                        _routeTarget!,
+                                        mode: mode,
+                                      ),
+                                      onStart: _startRoute,
+                                    ),
+                                  ],
                                   if (offers.isNotEmpty) ...[
                                     const SizedBox(height: 10),
                                     for (final offer in offers)
@@ -663,7 +743,8 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
                       color: scheme.primary, fontWeight: FontWeight.w800)),
               const SizedBox(height: 5),
               Text(offer.productName,
-                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  style:
+                      text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
               Text(
                   '${Strings.t('updated')}: ${_formatUpdated(offer.lastSeenAt)}',
                   style: text.labelSmall
@@ -692,8 +773,7 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
               children: [
                 Text(_formatPrice(offer.price),
                     style: text.titleMedium?.copyWith(
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w800)),
+                        color: scheme.primary, fontWeight: FontWeight.w800)),
                 if (isCheapest)
                   _offerBadge(Strings.t('lowestPrice'), scheme.tertiary),
                 if (isClosest)
@@ -719,8 +799,8 @@ class _PharmacyOffersSheetState extends State<PharmacyOffersSheet> {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   '${Strings.t('openingHours')}: ${offer.openingHours}',
-                  style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant),
+                  style:
+                      text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),
             const SizedBox(height: 8),

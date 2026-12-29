@@ -24,11 +24,14 @@ class MobilePushNotifications {
     enableVibration: true,
   );
   static const _apiKey = String.fromEnvironment('FIREBASE_API_KEY');
-  static const _androidAppId = String.fromEnvironment('FIREBASE_ANDROID_APP_ID');
+  static const _androidAppId =
+      String.fromEnvironment('FIREBASE_ANDROID_APP_ID');
   static const _iosAppId = String.fromEnvironment('FIREBASE_IOS_APP_ID');
-  static const _senderId = String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID');
+  static const _senderId =
+      String.fromEnvironment('FIREBASE_MESSAGING_SENDER_ID');
   static const _projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
-  static const _storageBucket = String.fromEnvironment('FIREBASE_STORAGE_BUCKET');
+  static const _storageBucket =
+      String.fromEnvironment('FIREBASE_STORAGE_BUCKET');
   static const _vapidKey = String.fromEnvironment('FIREBASE_VAPID_KEY');
 
   final FlutterLocalNotificationsPlugin _local =
@@ -36,7 +39,9 @@ class MobilePushNotifications {
   final Set<String> _shown = <String>{};
   bool _firebaseReady = false;
 
-  bool get configured =>
+  bool get configured => _firebaseReady;
+
+  bool get _hasDartOptions =>
       _apiKey.isNotEmpty &&
       _androidAppId.isNotEmpty &&
       _iosAppId.isNotEmpty &&
@@ -57,17 +62,25 @@ class MobilePushNotifications {
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(_channel);
-    if (!configured) return;
-
-    await Firebase.initializeApp(
-      options: FirebaseOptions(
-        apiKey: _apiKey,
-        appId: Platform.isAndroid ? _androidAppId : _iosAppId,
-        messagingSenderId: _senderId,
-        projectId: _projectId,
-        storageBucket: _storageBucket.isEmpty ? null : _storageBucket,
-      ),
-    );
+    try {
+      if (_hasDartOptions) {
+        await Firebase.initializeApp(
+          options: FirebaseOptions(
+            apiKey: _apiKey,
+            appId: Platform.isAndroid ? _androidAppId : _iosAppId,
+            messagingSenderId: _senderId,
+            projectId: _projectId,
+            storageBucket: _storageBucket.isEmpty ? null : _storageBucket,
+          ),
+        );
+      } else {
+        // Use google-services.json on Android or GoogleService-Info.plist on iOS.
+        await Firebase.initializeApp();
+      }
+    } on FirebaseException catch (error) {
+      debugPrint('Firebase push is unavailable: ${error.message}');
+      return;
+    }
     _firebaseReady = true;
     FirebaseMessaging.onMessage.listen(_showRemoteMessage);
     // The backend sends to FCM registration tokens, not Firebase installation IDs.
@@ -96,7 +109,11 @@ class MobilePushNotifications {
             .resolvePlatformSpecificImplementation<
                 IOSFlutterLocalNotificationsPlugin>()
             ?.requestPermissions(alert: true, badge: true, sound: true);
-        final allowed = Platform.isAndroid ? android : Platform.isIOS ? ios : null;
+        final allowed = Platform.isAndroid
+            ? android
+            : Platform.isIOS
+                ? ios
+                : null;
         if (allowed == false) {
           throw ApiException(Strings.t('pushPermissionDenied'));
         }

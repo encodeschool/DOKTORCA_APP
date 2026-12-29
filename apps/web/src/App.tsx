@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { I18nProvider, Lang, useI18n } from "./i18n";
 import AppointmentsPage from "./pages/AppointmentsPage";
@@ -14,7 +14,7 @@ import ProfilePage from "./pages/ProfilePage";
 import TimelinePage from "./pages/TimelinePage";
 import { api, NOTIFICATIONS_UPDATED_EVENT, session } from "./services/api";
 
-type IconName = "home" | "doctors" | "appointments" | "family" | "timeline" | "prescriptions" | "messages" | "notifications" | "profile" | "account";
+type IconName = "home" | "doctors" | "appointments" | "family" | "timeline" | "prescriptions" | "messages" | "notifications" | "profile" | "account" | "more";
 
 function Icon({ name }: { name: IconName }) {
   const common = {
@@ -45,6 +45,8 @@ function Icon({ name }: { name: IconName }) {
       return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><circle cx="12" cy="8" r="3.5" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></svg>;
     case "account":
       return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><path d="M10 17l5-5-5-5m5 5H3" /><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" /></svg>;
+    case "more":
+      return <svg viewBox="0 0 24 24" aria-hidden="true" {...common}><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg>;
   }
 }
 
@@ -56,12 +58,14 @@ function Private({ children }: { children: JSX.Element }) {
 function Layout() {
   const { t, lang, setLang } = useI18n();
   const location = useLocation();
+  const bottomNavRef = useRef<HTMLElement>(null);
   const isAuthPage = location.pathname === "/login";
   const isMapPage = location.pathname === "/doctors";
   const isPublicLanding = location.pathname === "/" && !session.isLoggedIn();
   const [loggedIn, setLoggedIn] = useState(session.isLoggedIn);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationCountError, setNotificationCountError] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => session.subscribe(() => setLoggedIn(session.isLoggedIn())), []);
 
@@ -138,6 +142,33 @@ function Layout() {
       { to: "/prescriptions", label: t("navPrescriptions"), icon: "prescriptions" as const },
     ] : []),
   ];
+  const mobilePrimaryItems = navItems.filter((item) =>
+    ["/", "/doctors", "/appointments", "/messages"].includes(item.to),
+  );
+  const mobileMoreItems = navItems.filter(
+    (item) => !mobilePrimaryItems.some((primary) => primary.to === item.to),
+  );
+  const isMoreActive = mobileMoreItems.some((item) => item.to === location.pathname);
+
+  useEffect(() => setMoreOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !bottomNavRef.current?.contains(event.target)) {
+        setMoreOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMoreOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [moreOpen]);
 
   return (
     <>
@@ -216,13 +247,47 @@ function Layout() {
         </Routes>
       </main>
       {!isAuthPage && !isPublicLanding && (
-        <nav className={`site-bottom-nav${loggedIn ? "" : " site-bottom-nav-guest"}`} aria-label={t("mainNavigation")}>
-          {navItems.map((item) => (
+        <nav
+          ref={bottomNavRef}
+          className={`site-bottom-nav${loggedIn ? "" : " site-bottom-nav-guest"}`}
+          aria-label={t("mainNavigation")}
+        >
+          {mobilePrimaryItems.map((item) => (
             <NavLink to={item.to} end={item.to === "/"} key={item.to}>
               <Icon name={item.icon} />
               <span>{item.label}</span>
             </NavLink>
           ))}
+          {mobileMoreItems.length > 0 && (
+            <>
+              <button
+                type="button"
+                className={`site-bottom-more${moreOpen || isMoreActive ? " active" : ""}`}
+                aria-expanded={moreOpen}
+                aria-haspopup="true"
+                aria-controls="site-more-menu"
+                onClick={() => setMoreOpen((open) => !open)}
+              >
+                <Icon name="more" />
+                <span>{t("more")}</span>
+              </button>
+              {moreOpen && (
+                <div className="site-more-menu" id="site-more-menu" role="group" aria-label={t("more")}>
+                  {mobileMoreItems.map((item) => (
+                    <NavLink
+                      to={item.to}
+                      end={item.to === "/"}
+                      key={item.to}
+                      onClick={() => setMoreOpen(false)}
+                    >
+                      <Icon name={item.icon} />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
         </nav>
       )}
     </>

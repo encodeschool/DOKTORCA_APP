@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { FiClock, FiMapPin, FiNavigation, FiX } from "react-icons/fi";
 import MapView, { MapMarker } from "./MapView";
+import RoutePlanner from "./RoutePlanner";
 import { useI18n } from "../i18n";
 import { api, PharmacyCatalogOffer } from "../services/api";
-import { getCurrentBrowserLocation, getShortestRoute, RoutePoint } from "../../../shared/routeService";
+import {
+  getCurrentBrowserLocation,
+  getRoute,
+  RoutePoint,
+  RouteResult,
+  TravelMode,
+} from "../../../shared/routeService";
 
 interface Props {
   medicine: string;
@@ -56,7 +63,15 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
   const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [sortMode, setSortMode] = useState<SortMode>("PRICE");
   const [retryCount, setRetryCount] = useState(0);
-  const [route, setRoute] = useState<RoutePoint[] | null>(null);
+  const [route, setRoute] = useState<RouteResult | null>(null);
+  const [routeOrigin, setRouteOrigin] = useState<RoutePoint | null>(null);
+  const [routeDestination, setRouteDestination] = useState<{
+    id: string;
+    name: string;
+    point: RoutePoint;
+    offer: ResolvedOffer;
+  } | null>(null);
+  const [travelMode, setTravelMode] = useState<TravelMode>("car");
   const [routeError, setRouteError] = useState<string | null>(null);
   const [routingId, setRoutingId] = useState<string | null>(null);
 
@@ -203,19 +218,19 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
   });
   const mapTarget = pharmacyOffers[0];
 
-  async function showRoute(offer: ResolvedOffer) {
+  async function showRoute(offer: ResolvedOffer, mode: TravelMode = "car") {
     if (routingId !== null) return;
     const id = `${offer.source}-${offer.sourceProductId}-${offer.pharmacyName}`;
+    const isCurrentTarget = routeDestination?.id === id;
     setRoute(null);
+    if (!isCurrentTarget) setRouteOrigin(null);
     setRouteError(null);
+    if (!isCurrentTarget) setRouteDestination(null);
+    setTravelMode(mode);
     setRoutingId(id);
     let origin: RoutePoint | null = location ? [location.latitude, location.longitude] : null;
     try {
-      if (!origin) {
-        origin = await getCurrentBrowserLocation();
-        setLocation({ latitude: origin[0], longitude: origin[1] });
-      }
-
+      let routeOffer = offer;
       let destinationPoint: RoutePoint | null = offer.mapLatitude !== null && offer.mapLongitude !== null
         ? [offer.mapLatitude, offer.mapLongitude]
         : null;
@@ -224,6 +239,11 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
         if (!found[0]) throw new Error("No matching pharmacy location was found.");
         const geocodedPoint: RoutePoint = [found[0].latitude, found[0].longitude];
         destinationPoint = geocodedPoint;
+        routeOffer = {
+          ...offer,
+          mapLatitude: geocodedPoint[0],
+          mapLongitude: geocodedPoint[1],
+        };
         setOffers((current) => current.map((item) => item.source === offer.source
           && item.sourceProductId === offer.sourceProductId
           && item.pharmacyName === offer.pharmacyName
@@ -231,12 +251,29 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
           ? { ...item, mapLatitude: geocodedPoint[0], mapLongitude: geocodedPoint[1] }
           : item));
       }
-      setRoute(await getShortestRoute(origin, destinationPoint));
+      if (!isCurrentTarget) setRouteOrigin(null);
+      setRouteDestination({
+        id,
+        name: routeOffer.pharmacyName ?? t("pharmacyAvailabilityEyebrow"),
+        point: destinationPoint,
+        offer: routeOffer,
+      });
+      if (!origin && mode !== "transit") {
+        origin = await getCurrentBrowserLocation();
+        setLocation({ latitude: origin[0], longitude: origin[1] });
+      }
+      setRouteOrigin(origin);
+      setRoute(origin ? await getRoute(origin, destinationPoint, mode) : null);
     } catch {
       setRouteError(origin ? t("routeFailed") : t("routeLocationUnavailable"));
     } finally {
       setRoutingId(null);
     }
+  }
+
+  function changeTravelMode(mode: TravelMode) {
+    if (!routeDestination || routingId !== null) return;
+    void showRoute(routeDestination.offer, mode);
   }
 
   return (
@@ -302,7 +339,7 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
               <div className="pharmacy-dialog-content">
                 <section className="pharmacy-map-panel" aria-label={t("pharmacyMap")}>
                   {mapCenter ? (
-                    <MapView center={mapCenter} markers={markers} route={route} />
+                    <MapView center={mapCenter} markers={markers} route={route?.points ?? null} />
                   ) : (
                     <iframe
                       title={t("pharmacyMap")}
@@ -317,6 +354,34 @@ export default function PharmacyAvailability({ medicine, onClose }: Props) {
                     <p className="pharmacy-map-status">{t("pharmacyMapSearchFallback")}</p>
                   )}
                 </section>
+                {routeDestination && (
+                  <RoutePlanner
+                    destinationName={routeDestination.name}
+                    destination={routeDestination.point}
+                    origin={routeOrigin}
+                    mode={travelMode}
+                    route={route}
+                    loading={routingId !== null}
+                    labels={{
+                      title: t("routePlannerTitle"),
+                      mode: t("travelMode"),
+                      modes: {
+                        car: t("travelModeCar"),
+                        walking: t("travelModeWalking"),
+                        transit: t("travelModeTransit"),
+                        bicycle: t("travelModeBicycle"),
+                      },
+                      estimatedTime: t("estimatedTime"),
+                      distance: t("routeDistance"),
+                      minutes: t("minutes"),
+                      start: t("startNavigation"),
+                      transitFallback: t("transitEstimateFallback"),
+                      estimateUnavailable: t("routeEstimateUnavailable"),
+                      loading: t("routeLoading"),
+                    }}
+                    onModeChange={changeTravelMode}
+                  />
+                )}
                 <ol className="pharmacy-offer-list">
                   {pharmacyOffers.map((offer) => {
                     const isCheapest = cheapest?.sourceProductId === offer.sourceProductId

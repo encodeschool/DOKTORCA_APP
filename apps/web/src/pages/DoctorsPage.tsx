@@ -19,7 +19,14 @@ import MapPopupCard from "../components/MapPopupCard";
 import { useI18n } from "../i18n";
 import { api, NearbyDoctor, NearbyPlace } from "../services/api";
 import { MAP_MARKER_KIND_BY_TYPE } from "../../../shared/mapMarkerKinds";
-import { getCurrentBrowserLocation, getShortestRoute, RoutePoint } from "../../../shared/routeService";
+import RoutePlanner from "../components/RoutePlanner";
+import {
+  getCurrentBrowserLocation,
+  getRoute,
+  RoutePoint,
+  RouteResult,
+  TravelMode,
+} from "../../../shared/routeService";
 
 const TYPES = ["DOCTORS", "CLINIC", "HOSPITAL", "LABORATORY", "PHARMACY"];
 const LABELS: Record<string, "all" | "clinic" | "hospital" | "laboratory" | "pharmacy"> = {
@@ -96,13 +103,23 @@ export default function DoctorsPage() {
   const [locationNote, setLocationNote] = useState(false);
   const [myLocation, setMyLocation] = useState<[number, number] | null>(null);
   const [route, setRoute] = useState<RoutePoint[] | null>(null);
+  const [routeSummary, setRouteSummary] = useState<RouteResult | null>(null);
+  const [routeDestination, setRouteDestination] = useState<{
+    id: string;
+    name: string;
+    point: RoutePoint;
+  } | null>(null);
+  const [travelMode, setTravelMode] = useState<TravelMode>("car");
   const [routeError, setRouteError] = useState<string | null>(null);
   const [routingId, setRoutingId] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
+    setRouteError(null);
     setRoute(null);
+    setRouteSummary(null);
+    setRouteDestination(null);
     const [lat, lon] = center;
     const job: Promise<void> = type === "DOCTORS"
       ? api.nearbyDoctors(lat, lon, radius, specialization || undefined).then((d) => { setDoctors(d); setPlaces([]); })
@@ -138,25 +155,46 @@ export default function DoctorsPage() {
     );
   }
 
-  async function showRoute(id: string, destination: RoutePoint) {
+  async function showRoute(
+    id: string,
+    name: string,
+    destination: RoutePoint,
+    mode: TravelMode = "car",
+  ) {
     if (routingId !== null) return;
     setRouteError(null);
     setRoute(null);
+    setRouteSummary(null);
+    setRouteDestination({ id, name, point: destination });
+    setTravelMode(mode);
     setRoutingId(id);
     let origin = myLocation;
     try {
-      if (!origin) {
+      if (!origin && mode !== "transit") {
         origin = await getCurrentBrowserLocation();
         setMyLocation(origin);
       }
-      setLocationNote(false);
-      setRoute(await getShortestRoute(origin, destination));
+      if (origin) setLocationNote(false);
+      const result = origin ? await getRoute(origin, destination, mode) : null;
+      setRoute(result?.points ?? null);
+      setRouteSummary(result);
       setMoved(null);
     } catch {
       setRouteError(origin ? t("routeFailed") : t("routeLocationUnavailable"));
     } finally {
       setRoutingId(null);
     }
+  }
+
+  function changeTravelMode(mode: TravelMode) {
+    if (!routeDestination || routingId !== null) return;
+    setTravelMode(mode);
+    void showRoute(
+      routeDestination.id,
+      routeDestination.name,
+      routeDestination.point,
+      mode,
+    );
   }
 
   async function searchCity() {
@@ -196,7 +234,7 @@ export default function DoctorsPage() {
           routeLabel={routingId === `d${doctor.id}` ? t("routeLoading") : t("route")}
           routeLoading={routingId === `d${doctor.id}`}
           routeDisabled={routingId !== null}
-          onRoute={() => { void showRoute(`d${doctor.id}`, [doctor.latitude, doctor.longitude]); }}
+          onRoute={() => { void showRoute(`d${doctor.id}`, doctor.fullName, [doctor.latitude, doctor.longitude]); }}
         />
       ),
     })),
@@ -224,7 +262,7 @@ export default function DoctorsPage() {
           routeLabel={routingId === `p${place.id}` ? t("routeLoading") : t("route")}
           routeLoading={routingId === `p${place.id}`}
           routeDisabled={routingId !== null}
-          onRoute={() => { void showRoute(`p${place.id}`, [place.latitude, place.longitude]); }}
+          onRoute={() => { void showRoute(`p${place.id}`, place.name, [place.latitude, place.longitude]); }}
         />
       ),
     })),
@@ -271,6 +309,34 @@ export default function DoctorsPage() {
           {routeError && <p className="error doctor-map-message" role="alert">{routeError}</p>}
           {specializationError && <p className="error doctor-map-message" role="alert">{specializationError}</p>}
           {error && <p className="error doctor-map-message" role="alert">{error}</p>}
+          {routeDestination && (
+            <RoutePlanner
+              destinationName={routeDestination.name}
+              destination={routeDestination.point}
+              origin={myLocation}
+              mode={travelMode}
+              route={routeSummary}
+              loading={routingId !== null}
+              labels={{
+                title: t("routePlannerTitle"),
+                mode: t("travelMode"),
+                modes: {
+                  car: t("travelModeCar"),
+                  walking: t("travelModeWalking"),
+                  transit: t("travelModeTransit"),
+                  bicycle: t("travelModeBicycle"),
+                },
+                estimatedTime: t("estimatedTime"),
+                distance: t("routeDistance"),
+                minutes: t("minutes"),
+                start: t("startNavigation"),
+                transitFallback: t("transitEstimateFallback"),
+                estimateUnavailable: t("routeEstimateUnavailable"),
+                loading: t("routeLoading"),
+              }}
+              onModeChange={changeTravelMode}
+            />
+          )}
           <div className="doctor-map-results" aria-live="polite">
             {loading ? <p className="muted">{t("loading")}</p> : resultCount === 0 && !error ? <p className="muted">{t("empty")}</p> : (
               <>
@@ -280,7 +346,7 @@ export default function DoctorsPage() {
                       doctor={doctor}
                       routeLoading={routingId === `d${doctor.id}`}
                       routeDisabled={routingId !== null}
-                      onRoute={() => { void showRoute(`d${doctor.id}`, [doctor.latitude, doctor.longitude]); }}
+                      onRoute={() => { void showRoute(`d${doctor.id}`, doctor.fullName, [doctor.latitude, doctor.longitude]); }}
                     />
                   </div>
                 ))}
@@ -321,7 +387,7 @@ export default function DoctorsPage() {
                           type="button"
                           className="btn secondary"
                           disabled={routingId !== null}
-                          onClick={() => { void showRoute(`p${place.id}`, [place.latitude, place.longitude]); }}
+                          onClick={() => { void showRoute(`p${place.id}`, place.name, [place.latitude, place.longitude]); }}
                         >
                           <FiNavigation aria-hidden="true" />
                           {routingId === `p${place.id}` ? t("routeLoading") : t("route")}

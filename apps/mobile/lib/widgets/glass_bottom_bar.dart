@@ -1,7 +1,4 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
-import '../core/theme.dart';
 
 class GlassBottomBar extends StatelessWidget {
   static const double contentHeight = 70;
@@ -42,46 +39,35 @@ class GlassBottomBar extends StatelessWidget {
               key: const ValueKey('glass-bottom-bar'),
               child: Container(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(18),
                   boxShadow: [
                     BoxShadow(
-                      color: AppTheme.pine.withAlpha(24),
-                      blurRadius: 22,
-                      offset: const Offset(0, 8),
+                      color: scheme.onSurface.withAlpha(
+                        scheme.brightness == Brightness.light ? 12 : 28,
+                      ),
+                      blurRadius: 16,
+                      offset: const Offset(0, 5),
                     ),
                   ],
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(22),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: scheme.surface.withAlpha(
-                          scheme.brightness == Brightness.light ? 224 : 232,
+                child: Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    border: Border.all(color: scheme.outlineVariant),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    children: [
+                      for (var index = 0; index < destinations.length; index++)
+                        Expanded(
+                          child: _DestinationButton(
+                            destination: destinations[index],
+                            selected: index == selectedIndex,
+                            onTap: () => onDestinationSelected(index),
+                          ),
                         ),
-                        border: Border.all(
-                          color: scheme.brightness == Brightness.light
-                              ? Colors.white.withAlpha(220)
-                              : Colors.white.withAlpha(38),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          for (var index = 0;
-                              index < destinations.length;
-                              index++)
-                            Expanded(
-                              child: _DestinationButton(
-                                destination: destinations[index],
-                                selected: index == selectedIndex,
-                                onTap: () => onDestinationSelected(index),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -145,7 +131,7 @@ class _DestinationButton extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: foreground,
-                          fontSize: 9.5,
+                          fontSize: 11,
                           height: 1,
                           fontWeight:
                               selected ? FontWeight.w700 : FontWeight.w500,

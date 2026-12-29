@@ -64,6 +64,20 @@ class Strings {
       'routeLoading': 'Routing…',
       'routeFailed': 'Could not calculate a route. Try again.',
       'routeLocationUnavailable': 'Allow location access to calculate a route.',
+      'routePlannerTitle': 'Plan your route',
+      'travelMode': 'Travel mode',
+      'travelModeCar': 'Car',
+      'travelModeWalking': 'Walking',
+      'travelModeTransit': 'Public transit',
+      'travelModeBicycle': 'Bicycle',
+      'estimatedTime': 'Estimated time',
+      'routeDistance': 'Distance',
+      'minutes': 'min',
+      'startNavigation': 'Start navigation',
+      'transitEstimateFallback':
+          'Transit estimates are not available from this routing service. Open Maps to check current schedules.',
+      'routeEstimateUnavailable':
+          'Estimated time is unavailable. You can still start navigation.',
       'map': 'Map',
       'list': 'List',
       'nearbyPlaces': 'Nearby care',
@@ -195,9 +209,11 @@ class Strings {
       'pushNotificationsEnabled': 'Notifications are enabled on this device.',
       'foregroundNotificationsEnabled':
           'Alerts work while Salomat is open; remote delivery is not configured.',
-      'pushNotificationsIntro': 'Sound and vibration for messages and care updates.',
+      'pushNotificationsIntro':
+          'Sound and vibration for messages and care updates.',
       'pushPermissionDenied': 'Allow notifications in your device settings.',
-      'pushRegistrationFailed': 'Could not enable notifications on this device.',
+      'pushRegistrationFailed':
+          'Could not enable notifications on this device.',
       'pushNotificationsUnavailable':
           'Remote notifications are not configured for this app.',
       'journey': 'Health Journey',
@@ -516,6 +532,20 @@ class Strings {
       'routeFailed': 'Не удалось построить маршрут. Попробуйте ещё раз.',
       'routeLocationUnavailable':
           'Разрешите доступ к местоположению, чтобы построить маршрут.',
+      'routePlannerTitle': 'Построить маршрут',
+      'travelMode': 'Способ передвижения',
+      'travelModeCar': 'Автомобиль',
+      'travelModeWalking': 'Пешком',
+      'travelModeTransit': 'Общественный транспорт',
+      'travelModeBicycle': 'Велосипед',
+      'estimatedTime': 'Расчётное время',
+      'routeDistance': 'Расстояние',
+      'minutes': 'мин',
+      'startNavigation': 'Начать маршрут',
+      'transitEstimateFallback':
+          'Этот сервис не предоставляет расчёт маршрутов на общественном транспорте. Проверьте расписание в Картах.',
+      'routeEstimateUnavailable':
+          'Не удалось получить расчёт времени. Вы всё равно можете начать навигацию.',
       'map': 'Карта',
       'list': 'Список',
       'nearbyPlaces': 'Рядом с вами',
@@ -648,9 +678,11 @@ class Strings {
       'pushNotificationsEnabled': 'Уведомления включены на этом устройстве.',
       'foregroundNotificationsEnabled':
           'Уведомления работают, пока приложение открыто. Удалённая доставка не настроена.',
-      'pushNotificationsIntro': 'Звук и вибрация для сообщений и новостей о здоровье.',
+      'pushNotificationsIntro':
+          'Звук и вибрация для сообщений и новостей о здоровье.',
       'pushPermissionDenied': 'Разрешите уведомления в настройках устройства.',
-      'pushRegistrationFailed': 'Не удалось включить уведомления на этом устройстве.',
+      'pushRegistrationFailed':
+          'Не удалось включить уведомления на этом устройстве.',
       'pushNotificationsUnavailable':
           'Удалённые уведомления не настроены для этого приложения.',
       'journey': 'Маршрут здоровья',
@@ -840,7 +872,8 @@ class Strings {
       'chatContacts': 'Контакты лечащих врачей',
       'secureCareChat': 'Личная переписка о здоровье',
       'noChatContacts': 'Врач появится здесь после записи на приём.',
-      'startConversation': 'Напишите врачу, когда будете готовы начать разговор.',
+      'startConversation':
+          'Напишите врачу, когда будете готовы начать разговор.',
       'selectChatContact': 'Выберите врача, чтобы открыть переписку.',
       'messageSendFailed': 'Не удалось отправить сообщение.',
       'attachmentLoadFailed': 'Не удалось открыть вложение.',
@@ -972,6 +1005,20 @@ class Strings {
       'routeLoading': 'Yo‘nalish…',
       'routeFailed': 'Yo‘nalishni hisoblab bo‘lmadi. Qayta urinib ko‘ring.',
       'routeLocationUnavailable': 'Yo‘nalish uchun joylashuvga ruxsat bering.',
+      'routePlannerTitle': 'Yo‘nalishni rejalashtirish',
+      'travelMode': 'Harakatlanish usuli',
+      'travelModeCar': 'Avtomobil',
+      'travelModeWalking': 'Piyoda',
+      'travelModeTransit': 'Jamoat transporti',
+      'travelModeBicycle': 'Velosiped',
+      'estimatedTime': 'Taxminiy vaqt',
+      'routeDistance': 'Masofa',
+      'minutes': 'daq',
+      'startNavigation': 'Yo‘nalishni boshlash',
+      'transitEstimateFallback':
+          'Ushbu yo‘nalish xizmati jamoat transporti hisobini bermaydi. Joriy jadvalni Xaritalarda tekshiring.',
+      'routeEstimateUnavailable':
+          'Taxminiy vaqt mavjud emas. Shunday bo‘lsa ham yo‘lni boshlashingiz mumkin.',
       'map': 'Xarita',
       'list': 'Röyxat',
       'nearbyPlaces': 'Yaqin atrofda',
@@ -1101,8 +1148,7 @@ class Strings {
       'notifications': 'Bildirişnomalar',
       'messages': 'Xabarlar',
       'enableNotifications': 'Bildirishnomalarni yoqish',
-      'pushNotificationsEnabled':
-          'Bildirishnomalar ushbu qurilmada yoqildi.',
+      'pushNotificationsEnabled': 'Bildirishnomalar ushbu qurilmada yoqildi.',
       'foregroundNotificationsEnabled':
           'Salomat ochiq bo‘lganda ogohlantirishlar keladi; masofaviy xabar sozlanmagan.',
       'pushNotificationsIntro':
@@ -1301,8 +1347,10 @@ class Strings {
       'message': 'Xabar',
       'chatContacts': 'Shifokorlar bilan suhbatlar',
       'secureCareChat': 'Maxfiy salomatlik suhbati',
-      'noChatContacts': 'Qabulga yozilganingizdan keyin shifokor shu yerda ko‘rinadi.',
-      'startConversation': 'Shifokoringiz bilan suhbatni boshlash uchun xabar yozing.',
+      'noChatContacts':
+          'Qabulga yozilganingizdan keyin shifokor shu yerda ko‘rinadi.',
+      'startConversation':
+          'Shifokoringiz bilan suhbatni boshlash uchun xabar yozing.',
       'selectChatContact': 'Suhbatni ochish uchun shifokorni tanlang.',
       'messageSendFailed': 'Xabarni yuborib bo‘lmadi.',
       'attachmentLoadFailed': 'Biriktirma ochilmadi.',

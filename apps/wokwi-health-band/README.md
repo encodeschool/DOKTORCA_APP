@@ -34,7 +34,22 @@ The `diagram.json` in this archive is the wiring layout supplied in the conversa
    still while the sensor detects a pulse. Use a BLE scanner or your Flutter
    app to find `SALOMAT-BAND`.
 
-PlatformIO dependencies are declared in `platformio.ini`: NimBLE-Arduino, SparkFun MAX3010x, Adafruit MPU6050, and Adafruit Unified Sensor. Build has not been verified in this environment; compile with your installed PlatformIO toolchain before hardware use.
+### LED connection test
+
+The standalone test prints `Hello, ESP32!` to the Serial Monitor and blinks
+GPIO2 every 500 ms. Connect GPIO2 through a 220-ohm resistor to the LED anode
+(long leg), and connect the LED cathode (short leg) to GND. Build and upload
+this test instead of the wearable firmware:
+
+```bash
+pio run -e esp32dev-led-test
+pio run -e esp32dev-led-test -t upload
+```
+
+Open the Serial Monitor at 115200 baud. The normal `esp32dev` environment
+continues to build the wearable firmware.
+
+PlatformIO dependencies are declared in `platformio.ini`: NimBLE-Arduino, SparkFun MAX3010x, Adafruit MPU6050, and Adafruit Unified Sensor. Firmware builds were verified; hardware behavior still needs to be checked on the physical board.
 
 ## BLE profile
 

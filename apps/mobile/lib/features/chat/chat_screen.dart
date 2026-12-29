@@ -134,7 +134,8 @@ class _ChatScreenState extends State<ChatScreen> {
       });
     } on PlatformException catch (error) {
       if (mounted) {
-        setState(() => _error = error.message ?? Strings.t('attachmentLoadFailed'));
+        setState(
+            () => _error = error.message ?? Strings.t('attachmentLoadFailed'));
       }
     }
   }
@@ -206,11 +207,21 @@ class _ChatScreenState extends State<ChatScreen> {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 76,
+        backgroundColor: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: colors.outlineVariant),
+        ),
         titleSpacing: 8,
         title: Row(
           children: [
             CircleAvatar(
-              backgroundColor: colors.primaryContainer,
+              radius: 21,
+              backgroundColor: colors.surfaceContainerHigh,
+              foregroundColor: colors.primary,
               child: Text(widget.peerName.trim().isEmpty
                   ? '?'
                   : widget.peerName.trim()[0].toUpperCase()),
@@ -220,7 +231,8 @@ class _ChatScreenState extends State<ChatScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(widget.peerName, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(widget.peerName,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
                   Text(
                     Strings.t('secureCareChat'),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -269,6 +281,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       )
                     : ListView.builder(
                         controller: _scroll,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: const EdgeInsets.fromLTRB(14, 16, 14, 20),
                         itemCount: _messages.length,
                         itemBuilder: (_, index) =>
@@ -299,12 +313,24 @@ class _ChatScreenState extends State<ChatScreen> {
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 7),
         decoration: BoxDecoration(
           color: background,
+          border: Border.all(
+            color: mine
+                ? colors.primary.withValues(alpha: .18)
+                : colors.outlineVariant.withValues(alpha: .75),
+          ),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
             bottomLeft: Radius.circular(mine ? 16 : 4),
             bottomRight: Radius.circular(mine ? 4 : 16),
           ),
+          boxShadow: [
+            BoxShadow(
+              color: colors.shadow.withValues(alpha: .04),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -363,84 +389,112 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget _composer(ColorScheme colors) {
     return SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_attachment != null)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.attach_file, size: 18),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(_attachment!.name,
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => setState(() {
-                        _attachment = null;
-                        _attachmentType = null;
-                      }),
-                      icon: const Icon(Icons.close, size: 18),
-                      tooltip: Strings.t('removeAttachment'),
-                    ),
-                  ],
-                ),
-              ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                IconButton(
-                  onPressed: _sending ? null : _pickMedia,
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
-                  tooltip: Strings.t('attachPhotoVideo'),
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: _text,
-                    minLines: 1,
-                    maxLines: 5,
-                    maxLength: 2000,
-                    textInputAction: TextInputAction.newline,
-                    decoration: InputDecoration(
-                      hintText: Strings.t('writeMessage'),
-                      counterText: '',
-                      filled: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        borderSide: BorderSide.none,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_attachment != null)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.attach_file, size: 18, color: colors.primary),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(_attachment!.name,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 15, vertical: 12),
-                    ),
-                    onSubmitted: (_) => _send(),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => setState(() {
+                          _attachment = null;
+                          _attachmentType = null;
+                        }),
+                        icon: const Icon(Icons.close, size: 18),
+                        tooltip: Strings.t('removeAttachment'),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 6),
-                IconButton.filled(
-                  onPressed: _sending ? null : _send,
-                  icon: _sending
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.arrow_upward),
-                  tooltip: Strings.t('send'),
-                ),
-              ],
-            ),
-          ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  IconButton(
+                    onPressed: _sending ? null : _pickMedia,
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    tooltip: Strings.t('attachPhotoVideo'),
+                    style: IconButton.styleFrom(
+                      foregroundColor: colors.primary,
+                      minimumSize: const Size(48, 48),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: _text,
+                      minLines: 1,
+                      maxLines: 5,
+                      maxLength: 2000,
+                      textInputAction: TextInputAction.newline,
+                      decoration: InputDecoration(
+                        hintText: Strings.t('writeMessage'),
+                        counterText: '',
+                        filled: true,
+                        fillColor: colors.surfaceContainerLow,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: colors.outlineVariant),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: colors.outlineVariant),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide:
+                              BorderSide(color: colors.primary, width: 1.5),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 15, vertical: 12),
+                      ),
+                      onSubmitted: (_) => _send(),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton.filled(
+                    onPressed: _sending ? null : _send,
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    icon: _sending
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.arrow_upward),
+                    tooltip: Strings.t('send'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

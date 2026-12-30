@@ -325,6 +325,21 @@ class Strings {
           'The band disconnected. The value shown is the last estimate received.',
       'bandSosActive': 'SOS demo is active',
       'bandSosIdle': 'SOS demo is idle',
+      'bandSosTestHint':
+          'Test only: the app activates the band LED over BLE and sends a TEST alert to admin accounts and your most recently visited doctor, if available. It does not contact emergency services.',
+      'bandSosTestButton': 'Send SOS test',
+      'bandSosTestConfirmTitle': 'Send SOS test?',
+      'bandSosTestConfirmBody':
+          'The connected band will signal locally. Admin accounts and your most recently visited doctor, if available, will receive a clearly marked TEST notification. No emergency services are contacted. Continue?',
+      'bandSosSending': 'Sending SOS…',
+      'bandSosRoutingHint':
+          'For a real band SOS, your current location is shared to notify up to three nearest doctors within 50 km. Your last checked doctor is notified too when they have an account; that doctor is the fallback if location is unavailable. Admins receive your account, contact and emergency details.',
+      'bandSosNearestDoctor': 'nearest doctor',
+      'bandSosLastVisitedDoctor': 'last checked doctor',
+      'bandSosTestSent': 'SOS test sent to: {recipients}.',
+      'bandSosAlertSent': 'SOS alert sent to: {recipients}.',
+      'bandSosBackendOutdated':
+          'The band signaled, but the server does not recognize the SOS API. Update the backend and check that this app points to it. No admin notification was confirmed.',
       'activityInstallHealthConnect': 'Install Health Connect',
       'activityCheckAgain': 'Check again',
       'activityPermissionDenied':
@@ -795,6 +810,21 @@ class Strings {
           'Связь с браслетом прервалась. Показана последняя полученная оценка.',
       'bandSosActive': 'Демо SOS активен',
       'bandSosIdle': 'Демо SOS не активен',
+      'bandSosTestHint':
+          'Только тест: приложение включает индикатор браслета по BLE и отправляет уведомление «ТЕСТ» администраторам и последнему посещённому врачу, если у него есть аккаунт. Экстренные службы не вызываются.',
+      'bandSosTestButton': 'Отправить тест SOS',
+      'bandSosTestConfirmTitle': 'Отправить тест SOS?',
+      'bandSosTestConfirmBody':
+          'Подключённый браслет подаст локальный сигнал. Администраторы и последний посещённый врач (если у него есть аккаунт) получат уведомление с пометкой «ТЕСТ». Экстренные службы вызваны не будут. Продолжить?',
+      'bandSosSending': 'Отправка SOS…',
+      'bandSosRoutingHint':
+          'При реальном SOS браслета ваше текущее местоположение передаётся для уведомления до трёх ближайших врачей в радиусе 50 км. Последний лечивший вас врач тоже получит уведомление, если у него есть аккаунт; при недоступной геолокации он будет получателем по умолчанию. Администраторы увидят данные аккаунта, контакты и экстренные сведения.',
+      'bandSosNearestDoctor': 'ближайший врач',
+      'bandSosLastVisitedDoctor': 'последний лечащий врач',
+      'bandSosTestSent': 'Тест SOS отправлен получателям: {recipients}.',
+      'bandSosAlertSent': 'SOS отправлен получателям: {recipients}.',
+      'bandSosBackendOutdated':
+          'Браслет подал сигнал, но сервер не распознаёт API SOS. Обновите сервер и проверьте подключение приложения. Уведомление администраторам не подтверждено.',
       'activityInstallHealthConnect': 'Установить Health Connect',
       'activityCheckAgain': 'Проверить ещё раз',
       'activityPermissionDenied':
@@ -1269,6 +1299,21 @@ class Strings {
           'Bilakuzuk bilan aloqa uzildi. So‘nggi olingan baho ko‘rsatilmoqda.',
       'bandSosActive': 'SOS demo faollashgan',
       'bandSosIdle': 'SOS demo faolsiz',
+      'bandSosTestHint':
+          'Faqat test: ilova BLE orqali bilaguzuk chirog‘ini yoqadi va adminlar hamda so‘nggi ko‘rikdagi shifokorga (akkaunti bo‘lsa) TEST xabarini yuboradi. Tez yordam chaqirilmaydi.',
+      'bandSosTestButton': 'SOS testini yuborish',
+      'bandSosTestConfirmTitle': 'SOS testini yuborasizmi?',
+      'bandSosTestConfirmBody':
+          'Ulangan bilaguzuk mahalliy signal beradi. Adminlar va so‘nggi ko‘rikdagi shifokor (akkaunti bo‘lsa) TEST xabarini oladi. Tez yordam chaqirilmaydi. Davom etilsinmi?',
+      'bandSosSending': 'SOS yuborilmoqda…',
+      'bandSosRoutingHint':
+          'Bilaguzukdan haqiqiy SOS yuborilganda joriy joylashuvingiz 50 km ichidagi eng yaqin uchta shifokorga xabar yuborish uchun ulashiladi. Oxirgi ko‘rikdagi shifokorning akkaunti bo‘lsa, unga ham xabar boradi; joylashuv bo‘lmasa, shu shifokor zaxira qabul qiluvchi bo‘ladi. Adminlar akkaunt, aloqa va favqulodda tibbiy ma’lumotlaringizni ko‘radi.',
+      'bandSosNearestDoctor': 'eng yaqin shifokor',
+      'bandSosLastVisitedDoctor': 'oxirgi ko‘rikdagi shifokor',
+      'bandSosTestSent': 'SOS testi quyidagilarga yuborildi: {recipients}.',
+      'bandSosAlertSent': 'SOS quyidagilarga yuborildi: {recipients}.',
+      'bandSosBackendOutdated':
+          'Bilaguzuk signal berdi, ammo server SOS API manzilini topmadi. Backendni yangilang va ilova unga ulanganini tekshiring. Adminlarga xabar yuborilgani tasdiqlanmadi.',
       'activityInstallHealthConnect': 'Health Connect’ni örnatiş',
       'activityCheckAgain': 'Qayta tekşiriş',
       'activityPermissionDenied':

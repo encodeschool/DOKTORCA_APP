@@ -21,14 +21,14 @@ class SalomatBleService {
 
   final _measurements = StreamController<SalomatWearablePacket>.broadcast();
   final _historyPackets = StreamController<SalomatWearablePacket>.broadcast();
-  final _sosEvents = StreamController<bool>.broadcast();
+  final _sosEvents = StreamController<SalomatSosEvent>.broadcast();
   final _xrayEvents = StreamController<SalomatXrayStatus>.broadcast();
   final _connectionStates =
       StreamController<BluetoothConnectionState>.broadcast();
 
   Stream<SalomatWearablePacket> get measurements => _measurements.stream;
   Stream<SalomatWearablePacket> get history => _historyPackets.stream;
-  Stream<bool> get sosEvents => _sosEvents.stream;
+  Stream<SalomatSosEvent> get sosEvents => _sosEvents.stream;
   Stream<SalomatXrayStatus> get xrayEvents => _xrayEvents.stream;
   Stream<BluetoothConnectionState> get connectionStates =>
       _connectionStates.stream;
@@ -96,7 +96,9 @@ class SalomatBleService {
     if (_sos != null) {
       await _sos!.setNotifyValue(true);
       _sosSub = _sos!.onValueReceived.listen((bytes) {
-        if (bytes.isNotEmpty) _sosEvents.add(bytes.first == 1);
+        if (bytes.isNotEmpty) {
+          _sosEvents.add(SalomatSosEvent.decode(bytes));
+        }
       });
     }
     if (_xray != null) {
@@ -147,6 +149,23 @@ class SalomatBleService {
   Future<void> startXrayDemoScan() =>
       _send(SalomatBleCommand.startXrayDemoScan);
   Future<void> resetSteps() => _send(SalomatBleCommand.resetSteps);
+
+  Future<void> triggerSosTest({
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final eventReceived = Completer<void>();
+    final subscription = sosEvents.listen((event) {
+      if (event.active && event.isTest && !eventReceived.isCompleted) {
+        eventReceived.complete();
+      }
+    });
+    try {
+      await _send(SalomatBleCommand.triggerSosTest);
+      await eventReceived.future.timeout(timeout);
+    } finally {
+      await subscription.cancel();
+    }
+  }
 
   Future<void> _send(int command) async {
     final control = _control;

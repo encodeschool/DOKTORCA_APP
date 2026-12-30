@@ -1,6 +1,7 @@
 package com.salomat.health.appointment;
 
 import com.salomat.health.user.User;
+import com.salomat.health.family.FamilyMember;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,19 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
     boolean existsByPatientIdAndDoctorUserId(UUID patientId, UUID doctorUserId);
     Optional<Appointment> findFirstByPatientIdAndStatusAndStartsAtAfterOrderByStartsAt(UUID patientId, AppointmentStatus status, Instant after);
     Optional<Appointment> findFirstByPatientIdAndStatusOrderByStartsAtDesc(UUID patientId, AppointmentStatus status);
+    @Query("""
+        select a from Appointment a
+        left join a.familyMember fm
+        where a.patient.id = :patientId
+          and (fm is null or fm.relation = :selfRelation)
+          and a.doctor.userId is not null
+          and a.status = :status
+        order by a.startsAt desc
+        """)
+    Optional<Appointment> findFirstSelfVisitByPatientIdAndStatus(
+            @Param("patientId") UUID patientId,
+            @Param("selfRelation") FamilyMember.Relation selfRelation,
+            @Param("status") AppointmentStatus status);
 
     @Query("select distinct a.patient from Appointment a where a.doctor.userId = :doctorUserId")
     List<User> findPatientsOfDoctor(@Param("doctorUserId") UUID doctorUserId);

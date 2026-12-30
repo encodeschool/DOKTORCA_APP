@@ -13,7 +13,8 @@ String normalizePhoneNumber(String phoneNumber) {
 
 class ApiException implements Exception {
   final String message;
-  ApiException(this.message);
+  final int? statusCode;
+  ApiException(this.message, {this.statusCode});
   @override
   String toString() => message;
 }
@@ -45,10 +46,16 @@ class ApiClient {
   Future<dynamic> geocode(String query) =>
       get('/maps/geocode', query: {'q': query});
 
+  Uri _uri(String path) {
+    final base = AppConfig.apiUrl.replaceFirst(RegExp(r'/+$'), '');
+    final suffix = path.startsWith('/') ? path : '/$path';
+    return Uri.parse('$base$suffix');
+  }
+
   Future<http.StreamedResponse> openEvents() async {
     final request = http.Request(
       'GET',
-      Uri.parse('${AppConfig.apiUrl}/events'),
+      _uri('/events'),
     )..headers['Accept'] = 'text/event-stream';
     final token = await Session.accessToken();
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
@@ -68,7 +75,7 @@ class ApiClient {
   ) async {
     final request = http.MultipartRequest(
       'POST',
-      Uri.parse('${AppConfig.apiUrl}/messages/media'),
+      _uri('/messages/media'),
     );
     request.fields['recipientId'] = recipientId;
     if (body.trim().isNotEmpty) request.fields['body'] = body.trim();
@@ -84,25 +91,39 @@ class ApiClient {
     if (response.statusCode == 401 && await _refresh()) {
       return sendMessageMedia(recipientId, body, filename, bytes, contentType);
     }
-    if (response.statusCode >= 400) throw ApiException(_errorMessage(response));
+    if (response.statusCode >= 400) {
+      throw ApiException(
+        _errorMessage(response),
+        statusCode: response.statusCode,
+      );
+    }
     return jsonDecode(utf8.decode(response.bodyBytes));
   }
 
   Future<List<int>> messageMedia(String messageId) async {
     final request = http.Request(
       'GET',
-      Uri.parse('${AppConfig.apiUrl}/messages/$messageId/media'),
+      _uri('/messages/$messageId/media'),
     );
     final token = await Session.accessToken();
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
-    final response = await http.Response.fromStream(await _client.send(request));
-    if (response.statusCode == 401 && await _refresh()) return messageMedia(messageId);
-    if (response.statusCode >= 400) throw ApiException(_errorMessage(response));
+    final response =
+        await http.Response.fromStream(await _client.send(request));
+    if (response.statusCode == 401 && await _refresh()) {
+      return messageMedia(messageId);
+    }
+    if (response.statusCode >= 400) {
+      throw ApiException(
+        _errorMessage(response),
+        statusCode: response.statusCode,
+      );
+    }
     return response.bodyBytes;
   }
 
   Future<void> registerPushDevice(String token, String platform) async {
-    await post('/notifications/devices', body: {'token': token, 'platform': platform});
+    await post('/notifications/devices',
+        body: {'token': token, 'platform': platform});
   }
 
   Future<void> removePushDevice(String token, String platform) async {
@@ -164,13 +185,14 @@ class ApiClient {
   // ---- Documents (multipart upload) -----------------------------------------
   Future<void> uploadDocument(
       String filename, List<int> bytes, String contentType) async {
-    final req = http.MultipartRequest(
-        'POST', Uri.parse('${AppConfig.apiUrl}/documents'));
+    final req = http.MultipartRequest('POST', _uri('/documents'));
     req.headers['Authorization'] = 'Bearer ${await Session.accessToken()}';
     req.files.add(http.MultipartFile.fromBytes('file', bytes,
         filename: filename, contentType: _mediaType(contentType)));
     final res = await http.Response.fromStream(await req.send());
-    if (res.statusCode >= 400) throw ApiException(_errorMessage(res));
+    if (res.statusCode >= 400) {
+      throw ApiException(_errorMessage(res), statusCode: res.statusCode);
+    }
   }
 
   // ---- Internals --------------------------------------------------------------
@@ -179,8 +201,7 @@ class ApiClient {
       Object? body,
       bool auth = true,
       bool retry = true}) async {
-    final uri =
-        Uri.parse('${AppConfig.apiUrl}$path').replace(queryParameters: query);
+    final uri = _uri(path).replace(queryParameters: query);
     final req = http.Request(method, uri)
       ..headers['Content-Type'] = 'application/json';
     final token = auth ? await Session.accessToken() : null;
@@ -197,7 +218,9 @@ class ApiClient {
     if (res.statusCode == 401 && auth && retry && await _refresh()) {
       return _send(method, path, query: query, body: body, retry: false);
     }
-    if (res.statusCode >= 400) throw ApiException(_errorMessage(res));
+    if (res.statusCode >= 400) {
+      throw ApiException(_errorMessage(res), statusCode: res.statusCode);
+    }
     if (res.body.isEmpty) return null;
     return jsonDecode(utf8.decode(res.bodyBytes));
   }

@@ -37,12 +37,16 @@ public class FirebasePushService {
     }
 
     public void send(Notification notification) {
+        send(notification, notification.getBody());
+    }
+
+    public void send(Notification notification, String body) {
         if (messaging == null) return;
         List<PushDevice> registrations = devices.findByUserId(notification.getUserId());
         for (int start = 0; start < registrations.size(); start += MAX_TOKENS_PER_REQUEST) {
             List<PushDevice> batch = registrations.subList(
                     start, Math.min(start + MAX_TOKENS_PER_REQUEST, registrations.size()));
-            sendBatch(notification, batch);
+            sendBatch(notification, batch, body);
         }
     }
 
@@ -50,9 +54,9 @@ public class FirebasePushService {
         return messaging != null;
     }
 
-    private void sendBatch(Notification notification, List<PushDevice> batch) {
+    private void sendBatch(Notification notification, List<PushDevice> batch, String body) {
         List<String> tokens = batch.stream().map(PushDevice::getToken).toList();
-        String body = notification.getBody() == null ? "" : notification.getBody();
+        body = body == null ? "" : body;
         MulticastMessage message = MulticastMessage.builder()
                 .addAllTokens(tokens)
                 .setNotification(com.google.firebase.messaging.Notification.builder()

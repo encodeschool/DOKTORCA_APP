@@ -4,8 +4,9 @@ This project implements a development prototype for an ESP32 DevKit C v4.
 It reads MAX30102 heart-rate/SpO2/temperature data, reads MPU6050 motion,
 counts movement-based steps, exposes a virtual ECG/EKG demo input, and
 provides a virtual X-ray demo status flow. The ESP32 is the BLE peripheral /
-GATT server; the phone is the central / GATT client. The SOS button held for
-3 seconds activates the LED, buzzer and BLE SOS notification.
+GATT server; the phone is the central / GATT client. the SOS button held for
+3 seconds activates the LED, buzzer and BLE SOS notification. When connected,
+the mobile app forwards a physical SOS event to the admin panel through the API.
 
 > **Prototype only:** this is not a medical device or emergency system. Pulse and SpO2 are estimates from the MAX30102 and are not clinically validated. When no usable pulse signal is detected, the device reports no reading; it does not generate a fallback BPM. The fixed 100% battery is simulated. Do not rely on SOS for emergency response.
 
@@ -49,7 +50,7 @@ pio run -e esp32dev-led-test -t upload
 Open the Serial Monitor at 115200 baud. The normal `esp32dev` environment
 continues to build the wearable firmware.
 
-PlatformIO dependencies are declared in `platformio.ini`: NimBLE-Arduino, SparkFun MAX3010x, Adafruit MPU6050, and Adafruit Unified Sensor. Firmware builds were verified; hardware behavior still needs to be checked on the physical board.
+PlatformIO dependencies are declared in `platformio.ini`: NimBLE-Arduino, SparkFun MAX3010x, Adafruit MPU6050, and Adafruit Unified Sensor. The SOS-test firmware update has not been compiled in this environment; verify the build and physical behavior on the target board.
 
 ## BLE profile
 
@@ -58,8 +59,12 @@ GATT client. UUIDs and packet layout are in `mobile/flutter/lib/salomat_ble_prot
 and `docs/BLE_INTEGRATION.md`. Live protocol-v2 samples notify every 2 seconds.
 History is a 60-packet volatile RAM ring buffer. Control commands:
 `0x01` snapshot, `0x02` history, `0x03` ping, `0x04` virtual X-ray demo,
-`0x05` reset steps. SOS characteristic notifies `1` after the 3-second hold
-and `0` after release.
+`0x05` reset steps, and `0x06` a five-second BLE SOS test event. The physical
+SOS button still notifies `1` after a 3-second hold and `0` after release. The
+mobile app's confirmed test action sends `0x06` to activate the band locally,
+then posts a clearly labelled SOS test to the backend. A physical SOS BLE event
+is forwarded to the backend as an SOS alert. Neither path contacts emergency
+services.
 
 ## Flutter integration
 
@@ -80,8 +85,10 @@ if (results.isNotEmpty) {
     // Persist packet locally (SQLite/Drift) before backend sync.
     print('HR: ${packet.heartRateBpm}; steps: ${packet.stepsToday}');
   });
-  final sosSubscription = band.sosEvents.listen((active) {
-    if (active) print('SOS button activated on band');
+  final sosSubscription = band.sosEvents.listen((event) {
+    if (event.active && !event.isTest) {
+      print('SOS button activated on band');
+    }
   });
   await band.requestSnapshot();
   await band.requestHistory();
@@ -101,7 +108,7 @@ Copy `include/secrets.example.h` to `include/secrets.h`, then fill in a developm
 - History is RAM-only and is lost on reset. Add persistent flash/NVS storage and robust sync acknowledgements.
 - Battery is hardcoded to 100%; add a fuel gauge and protected LiPo charging circuit.
 - No wall-clock sync exists; packet uptime is not UTC time.
-- SOS is a local demo alert plus BLE event, not a verified notification/dispatch flow.
+- Physical SOS alerts are sent through the connected mobile app to admin accounts, up to three nearest doctors with accounts within 50 km, and the patient's doctor from their latest completed visit when that doctor has an account. The last-visit doctor is the fallback when location is unavailable. Notifications include the patient's account, phone, emergency profile and location; push previews are generic. SOS is not emergency dispatch, so configure and verify a response process before relying on it.
 - HR/SpO2/temperature/ECG/EKG estimates need sensor validation and signal-quality algorithms.
 - The virtual X-ray flow is only a status demo; it does not produce or interpret X-ray images.
 - OTA signing, secure boot, flash encryption, privacy controls, and backend idempotency are still required.

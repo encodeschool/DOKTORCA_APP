@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/api_client.dart';
 import '../../localization/strings.dart';
 import '../../widgets/glass_surface.dart';
 import 'salomat_ble_protocol.dart';
@@ -28,7 +31,7 @@ class _WearableBandPanelState extends State<WearableBandPanel>
   final _service = SalomatBleService();
   StreamSubscription<SalomatWearablePacket>? _packetSub;
   StreamSubscription<SalomatXrayStatus>? _xraySub;
-  StreamSubscription<bool>? _sosSub;
+  StreamSubscription<SalomatSosEvent>? _sosSub;
   StreamSubscription<BluetoothConnectionState>? _connectionSub;
   SalomatWearablePacket? _packet;
   SalomatXrayStatus? _xray;
@@ -36,6 +39,8 @@ class _WearableBandPanelState extends State<WearableBandPanel>
   bool _scanning = false;
   bool _restoringConnection = false;
   bool _sosActive = false;
+  bool _sendingSos = false;
+  bool _physicalSosForwarded = false;
   int? _battery;
   String? _error;
 
@@ -56,7 +61,12 @@ class _WearableBandPanelState extends State<WearableBandPanel>
     });
     _sosSub = _service.sosEvents.listen((active) {
       if (!mounted) return;
-      setState(() => _sosActive = active);
+      setState(() => _sosActive = active.active);
+      if (!active.active && !active.isTest) {
+        _physicalSosForwarded = false;
+      } else if (active.active && !active.isTest) {
+        unawaited(_forwardPhysicalSos());
+      }
     });
     _connectionSub = _service.connectionStates.listen((state) {
       if (!mounted) return;
@@ -68,6 +78,7 @@ class _WearableBandPanelState extends State<WearableBandPanel>
         if (_connected) {
           _error = null;
         } else {
+          _physicalSosForwarded = false;
           _packet = null;
           _xray = null;
           _battery = null;
@@ -192,6 +203,152 @@ class _WearableBandPanelState extends State<WearableBandPanel>
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     }
+  }
+
+  Future<void> _sendSosTest() async {
+    if (_sendingSos || !_connected) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(Strings.t('bandSosTestConfirmTitle')),
+        content: Text(Strings.t('bandSosTestConfirmBody')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(Strings.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(Strings.t('bandSosTestButton')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _sendingSos = true;
+      _error = null;
+    });
+    try {
+      await _service.triggerSosTest();
+      final recipients = await _postSos(test: true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_sosSentMessage(test: true, recipients: recipients)),
+        ),
+      );
+    } catch (error) {
+      _showSosError(error);
+    } finally {
+      if (mounted) setState(() => _sendingSos = false);
+    }
+  }
+
+  Future<void> _forwardPhysicalSos() async {
+    if (_physicalSosForwarded || _sendingSos) return;
+    _physicalSosForwarded = true;
+    setState(() {
+      _sendingSos = true;
+      _error = null;
+    });
+    try {
+      final recipients = await _postSos(test: false);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_sosSentMessage(test: false, recipients: recipients)),
+        ),
+      );
+    } catch (error) {
+      _showSosError(error);
+    } finally {
+      if (mounted) setState(() => _sendingSos = false);
+    }
+  }
+
+  Future<List<String>> _postSos({required bool test}) async {
+    final location = test ? null : await _currentSosLocation();
+    final response = await ApiClient.instance.post(
+      test ? '/health-id/sos-test' : '/health-id/sos',
+      body: location,
+    );
+    final result =
+        response is Map<String, dynamic> ? response['recipients'] : null;
+    if (result is! List || result.isEmpty) {
+      throw const FormatException(
+        'The server did not confirm any SOS recipients.',
+      );
+    }
+    final recipients = <String>[];
+    for (final item in result) {
+      if (item is! Map<String, dynamic> ||
+          item['name'] is! String ||
+          item['role'] is! String) {
+        throw const FormatException(
+          'The server returned an invalid SOS recipient.',
+        );
+      }
+      final route = switch (item['source']) {
+        'NEAREST_DOCTOR' => Strings.t('bandSosNearestDoctor'),
+        'LAST_VISITED_DOCTOR' => Strings.t('bandSosLastVisitedDoctor'),
+        _ => null,
+      };
+      recipients.add(
+        '${item['name']} (${item['role']}${route == null ? '' : ', $route'})',
+      );
+    }
+    return recipients;
+  }
+
+  Future<Map<String, double>?> _currentSosLocation() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        return null;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 5),
+      );
+      return {
+        'latitude': position.latitude,
+        'longitude': position.longitude,
+      };
+    } on TimeoutException {
+      return null;
+    } on LocationServiceDisabledException {
+      return null;
+    } on PermissionDeniedException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  String _sosSentMessage({
+    required bool test,
+    required List<String> recipients,
+  }) {
+    final key = test ? 'bandSosTestSent' : 'bandSosAlertSent';
+    return Strings.t(key).replaceFirst('{recipients}', recipients.join(', '));
+  }
+
+  void _showSosError(Object error) {
+    if (!mounted) return;
+    final message = error is ApiException &&
+            error.statusCode == 404 &&
+            error.message == 'Not found'
+        ? Strings.t('bandSosBackendOutdated')
+        : error.toString();
+    setState(() => _error = message);
   }
 
   @override
@@ -428,6 +585,29 @@ class _WearableBandPanelState extends State<WearableBandPanel>
               ),
             ),
             const SizedBox(height: 12),
+            Text(
+              Strings.t('bandSosTestHint'),
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              Strings.t('bandSosRoutingHint'),
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _sendingSos ? null : _sendSosTest,
+              icon: _sendingSos
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.emergency_rounded),
+              label: Text(Strings.t(
+                  _sendingSos ? 'bandSosSending' : 'bandSosTestButton')),
+            ),
+            const SizedBox(height: 10),
             Text(
               '${Strings.t('bandXray')}: ${_xrayLabel(_xray)}',
               style: text.bodySmall,

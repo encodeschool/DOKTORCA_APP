@@ -28,6 +28,7 @@ constexpr uint8_t PIN_SOS_LED = 2;
 constexpr uint8_t PIN_BUZZER = 27;
 
 constexpr uint32_t SOS_HOLD_MS = 3000;
+constexpr uint32_t SOS_TEST_DURATION_MS = 5000;
 constexpr uint32_t XRAY_SCAN_MS = 3000;
 constexpr uint32_t BLE_SAMPLE_INTERVAL_MS = 2000;
 constexpr uint32_t SERIAL_SAMPLE_INTERVAL_MS = 2000;
@@ -58,10 +59,12 @@ bool ppgReady = false;
 bool imuReady = false;
 bool sosTiming = false;
 bool sosTriggered = false;
+bool sosTestActive = false;
 bool stepButtonPrevious = false;
 bool xrayButtonPrevious = false;
 bool stepArmed = true;
 uint32_t sosPressedAt = 0;
+uint32_t sosTestStartedAt = 0;
 uint32_t lastBeatAt = 0;
 uint16_t beatIntervals[HEART_RATE_AVERAGE_COUNT] = {};
 size_t beatIntervalIndex = 0;
@@ -176,6 +179,19 @@ void completeXrayDemoScan() {
   Serial.printf("Virtual X-ray demo scan complete: quality=%u%%\n", xrayQuality);
 }
 
+void startSosTest() {
+  sosTestActive = true;
+  sosTestStartedAt = millis();
+  digitalWrite(PIN_SOS_LED, HIGH);
+  tone(PIN_BUZZER, 1800, 900);
+  const uint8_t event[] = {1, 1};
+  if (sosChar) {
+    sosChar->setValue(event, sizeof(event));
+    sosChar->notify();
+  }
+  Serial.println("BLE SOS TEST event sent (not an emergency dispatch).");
+}
+
 class ControlCallbacks final : public NimBLECharacteristicCallbacks {
   void onWrite(NimBLECharacteristic* characteristic) override {
     const std::string value = characteristic->getValue();
@@ -211,6 +227,9 @@ class ControlCallbacks final : public NimBLECharacteristicCallbacks {
         break;
       case 0x05:
         stepsToday = 0;
+        break;
+      case 0x06:
+        startSosTest();
         break;
       default:
         Serial.printf("Unknown BLE command: 0x%02X\n",
@@ -527,7 +546,7 @@ void updateSosButton() {
       }
     }
     sosTriggered = false;
-    digitalWrite(PIN_SOS_LED, LOW);
+    if (!sosTestActive) digitalWrite(PIN_SOS_LED, LOW);
     return;
   }
   if (!sosTiming) {
@@ -536,6 +555,19 @@ void updateSosButton() {
   } else if (!sosTriggered && millis() - sosPressedAt >= SOS_HOLD_MS) {
     triggerSos();
   }
+}
+
+void updateSosTest() {
+  if (!sosTestActive || millis() - sosTestStartedAt < SOS_TEST_DURATION_MS) {
+    return;
+  }
+  sosTestActive = false;
+  const uint8_t event[] = {0, 1};
+  if (sosChar) {
+    sosChar->setValue(event, sizeof(event));
+    sosChar->notify();
+  }
+  if (!sosTriggered) digitalWrite(PIN_SOS_LED, LOW);
 }
 
 void printSample() {
@@ -591,6 +623,7 @@ void loop() {
   updateEcgDemo();
   updateMotionAndSteps();
   updateSosButton();
+  updateSosTest();
   updateXrayDemo();
   publishBleSample();
   if (millis() - lastSerialAt >= SERIAL_SAMPLE_INTERVAL_MS) {

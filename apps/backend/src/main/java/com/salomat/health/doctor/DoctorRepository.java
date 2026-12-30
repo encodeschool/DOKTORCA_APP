@@ -10,6 +10,28 @@ import org.springframework.data.repository.query.Param;
 public interface DoctorRepository extends JpaRepository<Doctor, Long> {
     Optional<Doctor> findByUserId(UUID userId);
 
+    @Query(value = """
+        SELECT d.*
+        FROM doctors d
+        JOIN users u ON u.id = d.user_id
+        WHERE u.role = 'DOCTOR'
+          AND ST_DWithin(
+              d.location,
+              CAST(ST_SetSRID(ST_MakePoint(:lon, :lat), 4326) AS geography),
+              :radiusMeters
+          )
+        ORDER BY ST_Distance(
+            d.location,
+            CAST(ST_SetSRID(ST_MakePoint(:lon, :lat), 4326) AS geography)
+        )
+        LIMIT 1
+        """, nativeQuery = true)
+    List<Doctor> findNearestDoctorsWithAccounts(
+            @Param("lat") double lat,
+            @Param("lon") double lon,
+            @Param("radiusMeters") double radiusMeters,
+            @Param("limit") int limit);
+
     @Query("select distinct d.specialization from Doctor d order by d.specialization")
     List<String> findDistinctSpecializations();
 

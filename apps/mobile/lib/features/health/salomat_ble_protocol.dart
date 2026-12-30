@@ -108,12 +108,30 @@ class SalomatXrayStatus {
   }
 }
 
+class SalomatSosEvent {
+  const SalomatSosEvent({required this.active, required this.isTest});
+
+  final bool active;
+  final bool isTest;
+
+  static SalomatSosEvent decode(List<int> bytes) {
+    if (bytes.isEmpty) {
+      throw const FormatException('Expected a non-empty SOS event.');
+    }
+    return SalomatSosEvent(
+      active: bytes.first == 1,
+      isTest: bytes.length > 1 && bytes[1] == 1,
+    );
+  }
+}
+
 abstract final class SalomatBleCommand {
   static const requestSnapshot = 0x01;
   static const requestHistory = 0x02;
   static const ping = 0x03;
   static const startXrayDemoScan = 0x04;
   static const resetSteps = 0x05;
+  static const triggerSosTest = 0x06;
 }
 
 abstract final class SalomatBleUuids {

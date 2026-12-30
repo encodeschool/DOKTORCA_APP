@@ -25,6 +25,14 @@ GATT client. The peripheral advertises `SALOMAT-BAND` and the service UUID below
 | `0x03` | Send `PONG` on Live |
 | `0x04` | Start the virtual X-ray demo scan |
 | `0x05` | Reset the in-memory step counter |
+| `0x06` | Trigger a five-second BLE SOS test event (no emergency dispatch) |
+
+The physical SOS button continues to report a one-byte active/inactive value.
+The BLE test command reports two bytes: active state (`1` active, `0` inactive)
+and a test marker (`1`). The mobile app's confirmed test button sends command
+`0x06`, then forwards the test to admin accounts as `SOS_TEST`. A one-byte
+physical-button activation is forwarded as an `SOS` alert. Neither event
+contacts emergency services.
 
 ## Binary packet v2
 
@@ -92,6 +100,18 @@ The mobile app:
 4. Subscribes to Live, History, SOS and virtual X-ray notifications.
 5. Decodes protocol v2 and displays steps, heart rate, SpO2, temperature,
    ECG/EKG demo voltage, battery, SOS and virtual X-ray status.
+6. Offers a confirmed SOS test button that activates the band over BLE and
+   sends an explicitly marked test notification to admin accounts and the
+   patient's last completed-visit doctor when available. Physical button
+   activations are forwarded as SOS alerts while the mobile app is connected.
+   For a physical SOS, the app requests current location and sends it with the
+   alert; the backend notifies admins, up to three nearest account-holding
+   doctors within 50 km, and the last completed-visit doctor when that doctor
+   has an account. The last-visit doctor is the fallback when location is
+   unavailable.
+   Admin notifications include patient account, phone, emergency-profile and
+   location details; push previews omit those details. Neither flow is
+   emergency dispatch.
 
 The current prototype has no authenticated BLE pairing, secure enrollment,
 per-device identity or persistent history. It is for development only.

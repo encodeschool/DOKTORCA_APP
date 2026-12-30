@@ -269,7 +269,7 @@ minimum, plan and verify all of the following before a real-user release:
 | HTTP 401 from measurements | The short-lived token expired; rerun `configure-local.ps1`, rebuild, and restart the simulator |
 | Health page does not show readings | Confirm the app and firmware use the same account/family profile; keep Health open and check for upload errors in the Wokwi serial monitor |
 | MAX30102 or MPU6050 is not detected | Check common GND, 3.3 V compatibility, SDA/SCL wiring, and module labels; pulse stays unavailable when the MAX30102 cannot provide a signal |
-| SOS only sounds locally | Expected: server-side SOS dispatch and notifications are not implemented |
+| SOS only sounds locally | Confirm the mobile app is connected to the band, signed in and can reach the backend. Location permission is needed for the three-nearest-doctor route; without it, admins and the last-visit doctor are still notified when available. The system does not contact emergency services. |
 
 For firmware and simulator behavior, see the project
 [`README.md`](../README.md). For the app's local setup, see the repository

@@ -20,6 +20,10 @@ public class NotificationService {
     }
 
     public void send(UUID userId, String type, String title, String body) {
+        send(userId, type, title, body, body);
+    }
+
+    public void send(UUID userId, String type, String title, String body, String pushBody) {
         Notification n = new Notification();
         n.setUserId(userId);
         n.setType(type);
@@ -28,7 +32,7 @@ public class NotificationService {
         Notification saved = repository.save(n);
         events.afterCommit(() -> {
             events.publish(saved.getUserId(), "notification", saved);
-            push.send(saved);
+            push.send(saved, pushBody);
         });
     }
 }

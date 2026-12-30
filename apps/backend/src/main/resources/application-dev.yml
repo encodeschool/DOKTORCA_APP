@@ -1,3 +1,7 @@
 logging:
   level:
     com.salomat: DEBUG
+management:
+  health:
+    mail:
+      enabled: false
